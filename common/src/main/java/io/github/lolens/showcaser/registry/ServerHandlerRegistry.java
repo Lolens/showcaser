@@ -36,15 +36,16 @@ public final class ServerHandlerRegistry {
     private static final Map<Identifier, ServerShareHandler<? extends ScreenHandler>> SERVER_HANDLERS = new HashMap<>();
 
 
-    static void addServerHandler(@NotNull ServerShareHandler<? extends ScreenHandler> handler) {
+    static boolean addServerHandler(@NotNull ServerShareHandler<? extends ScreenHandler> handler) {
         Objects.requireNonNull(handler);
         if (SERVER_HANDLERS.containsKey(handler.getIdentifier())) {
             Showcaser.LOGGER.warn("Tried registering ServerHandler with ID which is already registered: {}. It was omitted", handler.getIdentifier());
+            return false;
         }
 
         SERVER_HANDLERS.put(handler.getIdentifier(), handler);
-
         ClientHandlerCache.invalidate();
+        return true;
     }
 
     public static Collection<ServerShareHandler<? extends ScreenHandler>> getServerHandlers() {

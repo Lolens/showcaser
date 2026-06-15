@@ -40,18 +40,18 @@ import java.util.function.Consumer;
 public final class ShareHandlerRegistrar {
 
     public static void register(ClientShareHandler<?> clientShareHandler) {
-        ClientHandlerRegistry.addClientShareHandler(clientShareHandler);
-        Showcaser.LOGGER.debug("Registered client share handler with id {}", clientShareHandler.getIdentifier());
+        boolean isAdded = ClientHandlerRegistry.addClientShareHandler(clientShareHandler);
+        if (isAdded) Showcaser.LOGGER.debug("Registered client share handler with id {}", clientShareHandler.getIdentifier());
     }
 
     public static void register(DisplayHandler clientDisplayHandler) {
-        ClientHandlerRegistry.addClientDisplayHandler(clientDisplayHandler);
-        Showcaser.LOGGER.debug("Registered client display handler with id {}", clientDisplayHandler.getIdentifier());
+        boolean isAdded = ClientHandlerRegistry.addClientDisplayHandler(clientDisplayHandler);
+        if (isAdded) Showcaser.LOGGER.debug("Registered client display handler with id {}", clientDisplayHandler.getIdentifier());
     }
 
     public static void register(ServerShareHandler<?> serverShareHandler) {
-        ServerHandlerRegistry.addServerHandler(serverShareHandler);
-        Showcaser.LOGGER.debug("Registered server share handler with id {}", serverShareHandler.getIdentifier());
+        boolean isAdded = ServerHandlerRegistry.addServerHandler(serverShareHandler);
+        if (isAdded) Showcaser.LOGGER.debug("Registered server share handler with id {}", serverShareHandler.getIdentifier());
     }
 
     public static <T extends Screen> void registerClientSummary(ClientSummary<T> summary) {
