@@ -28,7 +28,7 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 @Mixin(value = MEStorageMenu.class, remap = false)
 public interface MEStorageMenuInvoker {
 
-    @Invoker(value = "getStackBySerial", remap = false)
-    AEKey showcaser$getStackBySerial(long serial);
+  @Invoker(value = "getStackBySerial", remap = false)
+  AEKey showcaser$getStackBySerial(long serial);
 
 }

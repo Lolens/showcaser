@@ -23,14 +23,48 @@ package io.github.lolens.showcaser.api.sharecontext;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.util.Identifier;
 
+/**
+ * A factory to instantiate {@code ShareContext}.
+ *
+ * @see ShareContext
+ */
 public interface ShareContextFactory {
 
-    ShareContext create(Identifier id, int syncId, NbtCompound data);
+  /**
+   * Creates a context bound to a screen handler and backed by the given data.
+   *
+   * @param id     identifier of the handler the context belongs to
+   * @param syncId sync id of the opened screen handler. See {@link ShareContext#getSyncId()}
+   * @param data   backing compound; it is not copied
+   * @return a new context
+   */
+  ShareContext create(Identifier id, int syncId, NbtCompound data);
 
-    ShareContext create(Identifier id, int syncId);
+  /**
+   * Creates an empty context bound to a screen handler.
+   * Use it when the server has to verify the player's opened screen.
+   *
+   * @param id     identifier of the handler the context belongs to
+   * @param syncId sync id of the opened screen handler. See {@link ShareContext#getSyncId()}
+   * @return a new context
+   */
+  ShareContext create(Identifier id, int syncId);
 
-    ShareContext create(Identifier id, NbtCompound data);
+  /**
+   * Creates a context without a sync id (unverified), backed by the given data.
+   *
+   * @param id     identifier of the handler the context belongs to
+   * @param data   backing compound; it is not copied
+   * @return a new context
+   */
+  ShareContext create(Identifier id, NbtCompound data);
 
-    ShareContext create(Identifier id);
+  /**
+   * Creates an empty context without a sync id. (unverified)
+   *
+   * @param id identifier of the handler the context belongs to
+   * @return a new context
+   */
+  ShareContext create(Identifier id);
 
 }

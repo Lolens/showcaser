@@ -26,33 +26,40 @@ import io.github.lolens.showcaser.api.ShowcaserAPI;
 import io.github.lolens.showcaser.client.KeyMappings;
 import io.github.lolens.showcaser.client.event.ClientEvents;
 import io.github.lolens.showcaser.command.ServerCommands;
-import io.github.lolens.showcaser.event.Events;
+import io.github.lolens.showcaser.core.ShowcaserProviderImpl;
+import io.github.lolens.showcaser.event.CommonEvents;
 import io.github.lolens.showcaser.handler.Handlers;
 import io.github.lolens.showcaser.network.Networking;
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.core.config.Configurator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.spi.LoggingEventBuilder;
 
 public final class Showcaser {
 
-    public static final Logger LOGGER = LoggerFactory.getLogger(Showcaser.class);
-    public static final String MOD_ID = "showcaser";
+  public static final Logger LOGGER = LoggerFactory.getLogger(Showcaser.class);
+  public static final String MOD_ID = "showcaser";
 
-    public static void init() {
-
-        ShowcaserAPI.init();
-
-        Events.register();
-
-        if (Platform.getEnvironment() == Env.CLIENT) {
-            KeyMappings.register();
-            ClientEvents.register();
-        }
-
-        Handlers.registerAll();
-
-        Networking.register();
-
-        ServerCommands.register();
-
+  public static void init() {
+    if (Platform.isDevelopmentEnvironment()) {
+      Configurator.setLevel(MOD_ID, Level.DEBUG);
     }
+
+    CommonEvents.register();
+
+    if (Platform.getEnvironment() == Env.CLIENT) {
+      KeyMappings.register();
+      ClientEvents.register();
+    }
+
+    ServerCommands.register();
+
+    Networking.register();
+
+    ShowcaserAPI.init(new ShowcaserProviderImpl());
+
+    Handlers.registerAll();
+
+  }
 }

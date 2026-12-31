@@ -24,35 +24,32 @@ import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import dev.architectury.fluid.FluidStack;
-import io.github.lolens.showcaser.api.adapter.BaseShareContextAdapter;
-import io.github.lolens.showcaser.api.resource.EmptyResource;
-import io.github.lolens.showcaser.api.resource.ShareableFluidStack;
-import io.github.lolens.showcaser.api.resource.ShareableItemStack;
+import io.github.lolens.showcaser.api.adapter.ShareContextAdapter;
+import io.github.lolens.showcaser.api.resource.impl.ShareableFluidStack;
+import io.github.lolens.showcaser.api.resource.impl.ShareableItemStack;
 import io.github.lolens.showcaser.api.resource.ShareableResource;
 import io.github.lolens.showcaser.api.sharecontext.ShareContext;
-import net.minecraft.util.Identifier;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Optional;
 
-public class Ae2Adapter extends BaseShareContextAdapter {
+public class Ae2Adapter implements ShareContextAdapter {
 
-    public Ae2Adapter(Identifier identifier) {
-        super(identifier);
+  public static final Ae2Adapter INSTANCE = new Ae2Adapter();
+
+  @Override
+  public @NotNull Optional<ShareableResource> adapt(@NotNull ShareContext context) {
+    AEKey key = AEKey.fromTagGeneric(context.getCompound("key"));
+    long amount = context.getAmount();
+
+    if (key instanceof AEItemKey itemKey) {
+      return Optional.of(new ShareableItemStack(itemKey.toStack(), amount));
+    }
+    if (key instanceof AEFluidKey fluidKey) {
+      FluidStack fluidStack = FluidStack.create(fluidKey.getFluid(), amount);
+      return Optional.of(new ShareableFluidStack(fluidStack));
     }
 
-    @Override
-    public Optional<ShareableResource> adapt(ShareContext context) {
-        AEKey key = AEKey.fromTagGeneric(context.getCompound("key"));
-        long amount = context.getAmount();
-
-        if (key instanceof AEItemKey itemKey) {
-            return Optional.of(new ShareableItemStack(itemKey.toStack(), amount));
-        }
-        if (key instanceof AEFluidKey fluidKey) {
-            FluidStack fluidStack = FluidStack.create(fluidKey.getFluid(), amount);
-            return Optional.of(new ShareableFluidStack(fluidStack));
-        }
-
-        return Optional.empty();
-    }
+    return Optional.empty();
+  }
 }

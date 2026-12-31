@@ -32,31 +32,31 @@ import net.minecraft.network.PacketByteBuf;
 
 public class ReiOpenScreenMessage extends BaseS2CMessage {
 
-    private final NbtCompound entry;
+  private final NbtCompound entry;
 
-    public ReiOpenScreenMessage(PacketByteBuf buf) {
-        this.entry = buf.readNbt();
-    }
+  public ReiOpenScreenMessage(PacketByteBuf buf) {
+    this.entry = buf.readNbt();
+  }
 
-    public ReiOpenScreenMessage(NbtCompound nbtCompound) {
-        this.entry = nbtCompound;
-    }
+  public ReiOpenScreenMessage(NbtCompound nbtCompound) {
+    this.entry = nbtCompound;
+  }
 
-    @Override
-    public MessageType getType() {
-        return Networking.Conditional.REI.MessageTypes.S2C.REI_OPEN_SCREEN;
-    }
+  @Override
+  public MessageType getType() {
+    return Networking.Conditional.REI.MessageTypes.S2C.REI_OPEN_SCREEN;
+  }
 
-    @Override
-    public void write(PacketByteBuf buf) {
-        buf.writeNbt(this.entry);
-    }
+  @Override
+  public void write(PacketByteBuf buf) {
+    buf.writeNbt(this.entry);
+  }
 
-    @Override
-    public void handle(NetworkManager.PacketContext context) {
-        ViewSearchBuilder viewSearchBuilder = ViewSearchBuilder.builder();
-        viewSearchBuilder.getRecipesFor().add(EntryStack.read(entry));
+  @Override
+  public void handle(NetworkManager.PacketContext context) {
+    ViewSearchBuilder viewSearchBuilder = ViewSearchBuilder.builder();
+    viewSearchBuilder.getRecipesFor().add(EntryStack.read(entry));
 
-        ClientHelper.getInstance().openView(viewSearchBuilder);
-    }
+    ClientHelper.getInstance().openView(viewSearchBuilder);
+  }
 }

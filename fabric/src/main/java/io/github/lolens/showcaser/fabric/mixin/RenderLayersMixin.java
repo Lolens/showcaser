@@ -34,15 +34,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(RenderLayers.class)
 public class RenderLayersMixin {
-    @Inject(method = "getEntityBlockLayer", at = @At("HEAD"), cancellable = true)
-    private static void overrideEntityBlockRenderLayer(BlockState state, boolean direct, CallbackInfoReturnable<RenderLayer> cir) {
-        if (RenderableHoverEvent.currentAlpha != 1) {
-            if (!MinecraftClient.isFabulousGraphicsOrBetter()) {
-                cir.setReturnValue(TexturedRenderLayers.getEntityTranslucentCull());
-            } else {
-                cir.setReturnValue(direct ? TexturedRenderLayers.getEntityTranslucentCull() : TexturedRenderLayers.getItemEntityTranslucentCull());
-            }
-        }
+  @Inject(method = "getEntityBlockLayer", at = @At("HEAD"), cancellable = true)
+  private static void overrideEntityBlockRenderLayer(BlockState state, boolean direct, CallbackInfoReturnable<RenderLayer> cir) {
+    if (RenderableHoverEvent.currentAlpha != 1) {
+      if (!MinecraftClient.isFabulousGraphicsOrBetter()) {
+        cir.setReturnValue(TexturedRenderLayers.getEntityTranslucentCull());
+      } else {
+        cir.setReturnValue(direct ? TexturedRenderLayers.getEntityTranslucentCull() : TexturedRenderLayers.getItemEntityTranslucentCull());
+      }
     }
+  }
 
 }

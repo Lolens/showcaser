@@ -30,11 +30,11 @@ import org.spongepowered.asm.mixin.Mixins;
 
 @Mod(Showcaser.MOD_ID)
 public final class ShowcaserForge {
-    public ShowcaserForge(FMLJavaModLoadingContext context) {
-        // Submit our event bus to let Architectury API register our content on the right time.
-        EventBuses.registerModEventBus(Showcaser.MOD_ID, context.getModEventBus());
+  public ShowcaserForge(FMLJavaModLoadingContext context) {
+    // Submit our event bus to let Architectury API register our content on the right time.
+    EventBuses.registerModEventBus(Showcaser.MOD_ID, context.getModEventBus());
 
-        // Run our common setup.
-        Showcaser.init();
-    }
+    // Run our common setup.
+    Showcaser.init();
+  }
 }

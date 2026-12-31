@@ -20,38 +20,100 @@
 
 package io.github.lolens.showcaser.api;
 
-import io.github.lolens.showcaser.api.builder.ChatMessageBuilderFactory;
-import io.github.lolens.showcaser.api.builder.HandlerBuilderFactory;
+import io.github.lolens.showcaser.api.adapter.ShareContextAdapterRegistry;
+import io.github.lolens.showcaser.api.exclusion.ExclusionRegistry;
+import io.github.lolens.showcaser.api.handler.ShareHandlerBuilder;
+import io.github.lolens.showcaser.api.message.ChatMessageBuilder;
+import io.github.lolens.showcaser.api.message.MessageVerification;
+import io.github.lolens.showcaser.api.resource.ShareableResource;
+import io.github.lolens.showcaser.api.sharecontext.ShareContext;
 import io.github.lolens.showcaser.api.sharecontext.ShareContextFactory;
-import io.github.lolens.showcaser.client.impl.messagebuilder.ChatMessageBuilderFactoryImpl;
-import io.github.lolens.showcaser.core.impl.ShareContextFactoryImpl;
-import io.github.lolens.showcaser.core.impl.builder.HandlerBuilderFactoryImpl;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.screen.ScreenHandler;
+import net.minecraft.util.Identifier;
+import org.jetbrains.annotations.ApiStatus;
 
 import java.util.Objects;
 
+/**
+ * Entry point of the Showcaser API.
+ * <p>
+ * The API becomes available during Showcaser's initialization.
+ * Use it from a post-initialization hook or later.
+ * <p>
+ * To add a handler, start with {@link #createShareHandlerBuilder(Identifier)}.
+ * <p>
+ * Every class not in {@code showcaser.api} is a subject to change. Don't use it.
+ */
 public class ShowcaserAPI {
 
-    private static final String NOT_INITIALIZED_MESSAGE = "Showcaser API not initialized";
+  private static ShowcaserProvider provider;
 
-    private static ShareContextFactory contextFactory;
-    private static HandlerBuilderFactory handlerBuilderFactory;
-    private static ChatMessageBuilderFactory messageBuilderFactory;
+  @ApiStatus.Internal
+  public static void init(ShowcaserProvider impl) {
+    if (provider != null) throw new IllegalStateException("Showcaser API is already initialized.");
+    provider = Objects.requireNonNull(impl);
+  }
 
-    public static void init() {
-        contextFactory = ShareContextFactoryImpl.INSTANCE;
-        handlerBuilderFactory = HandlerBuilderFactoryImpl.INSTANCE;
-        messageBuilderFactory = ChatMessageBuilderFactoryImpl.INSTANCE;
-    }
+  private static ShowcaserProvider provider() {
+    if (provider == null) throw new IllegalStateException("Showcaser API is not initialized.");
+    return provider;
+  }
 
-    public static ShareContextFactory getContextFactory() {
-        return Objects.requireNonNull(contextFactory, NOT_INITIALIZED_MESSAGE);
-    }
+  /**
+   * Returns the registry of adapters, which turn a received {@link ShareContext}
+   * into a {@link ShareableResource}.
+   *
+   * @return the adapter registry
+   */
+  public static ShareContextAdapterRegistry getAdapterRegistry() {
+    return provider().adapterRegistry();
+  }
 
-    public static HandlerBuilderFactory getHandlerBuilderFactory() {
-        return Objects.requireNonNull(handlerBuilderFactory, NOT_INITIALIZED_MESSAGE);
-    }
 
-    public static ChatMessageBuilderFactory getMessageBuilderFactory() {
-        return Objects.requireNonNull(messageBuilderFactory, NOT_INITIALIZED_MESSAGE);
-    }
+  /**
+   * Returns the factory of {@link ShareContext} objects, which carry data between handler stages.
+   *
+   * @return the context factory
+   */
+  public static ShareContextFactory getContextFactory() {
+    return provider().contextFactory();
+  }
+
+  /**
+   * Returns the registry used to blacklist and whitelist screens. A blacklisted screen
+   * is not handled by screen-specific handlers, but overlay handlers still work on it.
+   *
+   * @return the exclusion registry
+   */
+  public static ExclusionRegistry getExclusionRegistry() {
+    return provider().exclusionRegistry();
+  }
+
+  /**
+   * Creates a builder of a chat message about a shared resource.
+   *
+   * @param sender   name of the player who shares
+   * @param resource shared resource
+   * @param verified verification mark shown with the resource
+   * @return a new message builder
+   */
+  public static ChatMessageBuilder createChatMessageBuilder(
+      String sender,
+      ShareableResource resource,
+      MessageVerification verified
+  ) {
+    return provider().createChatMessageBuilder(sender, resource, verified);
+  }
+
+  /**
+   * Creates a builder of a share handler. This is the recommended way to create handlers.
+   *
+   * @param id unique identifier of the handler, for example {@code Identifier.of(YOUR_MOD_ID, "name")}
+   * @return a new handler builder
+   */
+  public static ShareHandlerBuilder<Screen, ScreenHandler> createShareHandlerBuilder(Identifier id) {
+    return provider().shareHandler(id);
+  }
+
 }

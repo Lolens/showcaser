@@ -30,84 +30,104 @@ import net.minecraft.network.PacketByteBuf;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 public class ConfigSyncMessage extends BaseS2CMessage {
 
-    private final int sharingCooldown;
-    private final boolean shouldHideVerificationMessage;
+  private final int sharingCooldown;
+  private final boolean shouldHideVerificationMessage;
 
-    private final List<String> blacklistExact;
-    private final List<String> blacklistWithInheritors;
+  private final List<String> blacklistExact;
+  private final List<String> blacklistWithInheritors;
 
-    public ConfigSyncMessage(ShowcaserServerConfig config) {
-        this.sharingCooldown = config.chatSharingCooldown;
-        this.shouldHideVerificationMessage = config.hideVerifiedTooltipLine;
+  private final List<String> whitelistExact;
+  private final List<String> whitelistWithInheritors;
 
-        this.blacklistExact = config.blacklistedClassesExact;
-        this.blacklistWithInheritors = config.blacklistedClassesWithInheritors;
+  public ConfigSyncMessage(ShowcaserServerConfig config) {
+    this.sharingCooldown = config.chatSharingCooldown;
+    this.shouldHideVerificationMessage = config.hideVerifiedTooltipLine;
+
+    this.blacklistExact = config.blacklistedClassesExact;
+    this.blacklistWithInheritors = config.blacklistedClassesWithInheritors;
+
+    this.whitelistExact = config.whitelistedClassesExact;
+    this.whitelistWithInheritors = config.whitelistedClassesWithInheritors;
+  }
+
+  public ConfigSyncMessage(PacketByteBuf buf) {
+    this.sharingCooldown = buf.readVarInt();
+    this.shouldHideVerificationMessage = buf.readBoolean();
+    // blacklist
+    this.blacklistExact = new ArrayList<>();
+    this.blacklistWithInheritors = new ArrayList<>();
+    // whitelist
+    this.whitelistExact = new ArrayList<>();
+    this.whitelistWithInheritors = new ArrayList<>();
+
+    readStringList(buf, blacklistExact);
+    readStringList(buf, blacklistWithInheritors);
+    readStringList(buf, whitelistExact);
+    readStringList(buf, whitelistWithInheritors);
+  }
+
+  @Override
+  public MessageType getType() {
+    return Networking.MessageTypes.S2C.CONFIG_SYNC;
+  }
+
+  @Override
+  public void write(PacketByteBuf buf) {
+    buf.writeVarInt(sharingCooldown);
+    buf.writeBoolean(shouldHideVerificationMessage);
+
+    writeStringList(buf, blacklistExact);
+    writeStringList(buf, blacklistWithInheritors);
+    writeStringList(buf, whitelistExact);
+    writeStringList(buf, whitelistWithInheritors);
+  }
+
+  public void writeStringList(PacketByteBuf buf, List<String> list) {
+    int size = list.size();
+    buf.writeVarInt(size);
+    for (int i = 0; i < size; i++) {
+      buf.writeString(list.get(i));
     }
+  }
 
-    public ConfigSyncMessage(PacketByteBuf buf) {
-        this.sharingCooldown = buf.readVarInt();
-        this.shouldHideVerificationMessage = buf.readBoolean();
-        this.blacklistExact = new ArrayList<>();
-        this.blacklistWithInheritors = new ArrayList<>();
-
-        int size1 = buf.readVarInt();
-        for (int i = 0; i < size1; i++) {
-            blacklistExact.add(buf.readString());
-        }
-
-        int size2 = buf.readVarInt();
-        for (int i = 0; i < size2; i++) {
-            blacklistWithInheritors.add(buf.readString());
-        }
-
+  public void readStringList(PacketByteBuf buf, List<String> list) {
+    int size = buf.readVarInt();
+    for (int i = 0; i < size; i++) {
+      list.add(buf.readString());
     }
+  }
 
-    @Override
-    public MessageType getType() {
-        return Networking.MessageTypes.S2C.CONFIG_SYNC;
-    }
+  @Override
+  public void handle(NetworkManager.PacketContext context) {
+    ConfigManager.applySyncMessage(this);
+  }
 
-    @Override
-    public void write(PacketByteBuf buf) {
-        buf.writeVarInt(sharingCooldown);
-        buf.writeBoolean(shouldHideVerificationMessage);
+  public int getSharingCooldown() {
+    return sharingCooldown;
+  }
 
-        int size1 = blacklistExact.size();
-        buf.writeVarInt(size1);
-        for (int i = 0; i < size1; i++) {
-            buf.writeString(blacklistExact.get(i));
-        }
+  public boolean isShouldHideVerificationMessage() {
+    return shouldHideVerificationMessage;
+  }
 
-        int size2 = blacklistWithInheritors.size();
-        buf.writeVarInt(size2);
-        for (int i = 0; i < size2; i++) {
-            buf.writeString(blacklistWithInheritors.get(i));
-        }
+  public List<String> getBlacklistExact() {
+    return blacklistExact;
+  }
 
-    }
+  public List<String> getBlacklistWithInheritors() {
+    return blacklistWithInheritors;
+  }
 
-    @Override
-    public void handle(NetworkManager.PacketContext context) {
-        ConfigManager.applySyncMessage(this);
-    }
+  public List<String> getWhitelistExact() {
+    return whitelistExact;
+  }
 
-    public int getSharingCooldown() {
-        return sharingCooldown;
-    }
-
-    public boolean isShouldHideVerificationMessage() {
-        return shouldHideVerificationMessage;
-    }
-
-    public List<String> getBlacklistExact() {
-        return blacklistExact;
-    }
-
-    public List<String> getBlacklistWithInheritors() {
-        return blacklistWithInheritors;
-    }
+  public List<String> getWhitelistWithInheritors() {
+    return whitelistWithInheritors;
+  }
 
 }

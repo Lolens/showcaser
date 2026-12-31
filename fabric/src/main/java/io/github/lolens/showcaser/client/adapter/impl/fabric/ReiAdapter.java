@@ -21,40 +21,37 @@
 package io.github.lolens.showcaser.client.adapter.impl.fabric;
 
 import dev.architectury.fluid.FluidStack;
-import io.github.lolens.showcaser.api.adapter.BaseShareContextAdapter;
-import io.github.lolens.showcaser.api.resource.EmptyResource;
-import io.github.lolens.showcaser.api.resource.ShareableFluidStack;
-import io.github.lolens.showcaser.api.resource.ShareableItemStack;
+import io.github.lolens.showcaser.api.adapter.ShareContextAdapter;
+import io.github.lolens.showcaser.api.resource.impl.ShareableFluidStack;
+import io.github.lolens.showcaser.api.resource.impl.ShareableItemStack;
 import io.github.lolens.showcaser.api.resource.ShareableResource;
 import io.github.lolens.showcaser.api.sharecontext.ShareContext;
 import me.shedaniel.rei.api.common.entry.EntryStack;
 import me.shedaniel.rei.api.common.entry.type.VanillaEntryTypes;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.util.Identifier;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Optional;
 
-public class ReiAdapter extends BaseShareContextAdapter {
+public class ReiAdapter implements ShareContextAdapter {
 
-    public ReiAdapter(Identifier identifier) {
-        super(identifier);
+  public static final ReiAdapter INSTANCE = new ReiAdapter();
+
+  @Override
+  public @NotNull Optional<ShareableResource> adapt(@NotNull ShareContext context) {
+    NbtCompound entryNbt = context.getCompound("entry");
+    EntryStack<?> entry = EntryStack.read(entryNbt);
+
+    if (entry.getType() == VanillaEntryTypes.ITEM) {
+      ItemStack stack = entry.castValue();
+      return Optional.of(new ShareableItemStack(stack));
+    }
+    if (entry.getType() == VanillaEntryTypes.FLUID) {
+      FluidStack fluid = entry.castValue();
+      return Optional.of(new ShareableFluidStack(fluid));
     }
 
-    @Override
-    public Optional<ShareableResource> adapt(ShareContext context) {
-        NbtCompound entryNbt = context.getCompound("entry");
-        EntryStack<?> entry = EntryStack.read(entryNbt);
-
-        if (entry.getType() == VanillaEntryTypes.ITEM) {
-            ItemStack stack = entry.castValue();
-            return Optional.of(new ShareableItemStack(stack));
-        }
-        if (entry.getType() == VanillaEntryTypes.FLUID) {
-            FluidStack fluid = entry.castValue();
-            return Optional.of(new ShareableFluidStack(fluid));
-        }
-
-        return Optional.empty();
-    }
+    return Optional.empty();
+  }
 }

@@ -39,124 +39,124 @@ import static io.github.lolens.showcaser.forge.network.message.s2c.conditional.j
 
 public class ForgeServerCommands {
 
-    public static class Conditional {
+  public static class Conditional {
 
-        public static class FTBQuests {
+    public static class FTBQuests {
 
-            public static void register() {
-                CommandRegistrationEvent.EVENT.register((dispatcher, registry, selection) -> {
-                    dispatcher.register(
-                            CommandManager.literal("showcaser")
-                                    .then(CommandManager.literal("ftbquests")
-                                            .then(CommandManager.literal("open")
-                                                    .then(CommandManager.argument("id", LongArgumentType.longArg())
-                                                            .executes(FTBQuests::executeOpen)
-                                                    )
-                                            )
-                                    )
-                    );
-                });
-            }
+      public static void register() {
+        CommandRegistrationEvent.EVENT.register((dispatcher, registry, selection) -> {
+          dispatcher.register(
+              CommandManager.literal("showcaser")
+                  .then(CommandManager.literal("ftbquests")
+                      .then(CommandManager.literal("open")
+                          .then(CommandManager.argument("id", LongArgumentType.longArg())
+                              .executes(FTBQuests::executeOpen)
+                          )
+                      )
+                  )
+          );
+        });
+      }
 
-            private static int executeOpen(CommandContext<ServerCommandSource> context) {
-                ServerPlayerEntity player = context.getSource().getPlayer();
-                if (player == null) return 1;
+      private static int executeOpen(CommandContext<ServerCommandSource> context) {
+        ServerPlayerEntity player = context.getSource().getPlayer();
+        if (player == null) return 1;
 
-                long questId = LongArgumentType.getLong(context, "id");
+        long questId = LongArgumentType.getLong(context, "id");
 
-                new FtbQuestsOpenScreenMessage(questId).sendTo(player);
-                return 1;
-            }
-
-        }
-
-
-        public static class JEI {
-
-            public static void register() {
-                CommandRegistrationEvent.EVENT.register((dispatcher, registry, selection) -> {
-                    dispatcher.register(
-                            CommandManager.literal("showcaser")
-                                    .then(CommandManager.literal("jei")
-                                            .then(CommandManager.literal("open")
-                                                    .then(CommandManager.argument("type", StringArgumentType.string())
-                                                            .then(CommandManager.argument("id", IdentifierArgumentType.identifier())
-                                                                    .executes(JEI::executeOpen)
-                                                            )
-                                                    )
-                                            )
-                                    )
-                    );
-                });
-            }
-
-            private static int executeOpen(CommandContext<ServerCommandSource> context) throws CommandSyntaxException {
-                ServerPlayerEntity player = context.getSource().getPlayer();
-                if (player == null) return 1;
-
-                String type = StringArgumentType.getString(context, "type");
-                Identifier id = IdentifierArgumentType.getIdentifier(context, "id");
-                TargetType targetType = switch (type) {
-                    case "item" -> TargetType.ITEM;
-                    case "fluid" -> TargetType.FLUID;
-                    default -> throw new IllegalArgumentException("Unexpected value: " + type);
-                };
-                new JeiOpenScreenMessage(id, targetType).sendTo(player);
-                return 1;
-            }
-
-        }
-
-        public static class Patchouli {
-
-            public static void register() {
-                CommandRegistrationEvent.EVENT.register((dispatcher, registry, selection) -> {
-                    dispatcher.register(
-                            CommandManager.literal("showcaser")
-                                    .then(CommandManager.literal("patchouli")
-                                            .then(CommandManager.literal("open")
-                                                    .then(CommandManager.argument("book", IdentifierArgumentType.identifier())
-                                                            .executes(Patchouli::executeOpenBook)
-                                                            .then(CommandManager.argument("entry", IdentifierArgumentType.identifier())
-                                                                    .then(CommandManager.argument("page", IntegerArgumentType.integer())
-                                                                            .executes(Patchouli::executeOpenEntry)
-                                                                    )
-                                                            )
-                                                    )
-                                            )
-                                    )
-                    );
-                });
-            }
-
-            private static int executeOpenBook(CommandContext<ServerCommandSource> context) throws CommandSyntaxException {
-                ServerPlayerEntity player = context.getSource().getPlayer();
-                if (player == null) return 1;
-
-                Identifier book = IdentifierArgumentType.getIdentifier(context, "book");
-
-                new PatchouliOpenScreenMessage(book).sendTo(player);
-                return 1;
-            }
-
-            private static int executeOpenEntry(CommandContext<ServerCommandSource> context) throws CommandSyntaxException {
-                ServerPlayerEntity player = context.getSource().getPlayer();
-                if (player == null) return 1;
-
-                Identifier book = IdentifierArgumentType.getIdentifier(context, "book");
-                Identifier entry = IdentifierArgumentType.getIdentifier(context, "entry");
-                int page = IntegerArgumentType.getInteger(context, "page");
-
-                // could use PatchouliAPI.get().openBookEntry(player, book, entry, page);
-                // but other command already use client -> server -> client native impl
-                // so it is preferable to retain this "pipeline"
-
-                new PatchouliOpenScreenMessage(book, entry, page).sendTo(player);
-                return 1;
-            }
-
-        }
+        new FtbQuestsOpenScreenMessage(questId).sendTo(player);
+        return 1;
+      }
 
     }
+
+
+    public static class JEI {
+
+      public static void register() {
+        CommandRegistrationEvent.EVENT.register((dispatcher, registry, selection) -> {
+          dispatcher.register(
+              CommandManager.literal("showcaser")
+                  .then(CommandManager.literal("jei")
+                      .then(CommandManager.literal("open")
+                          .then(CommandManager.argument("type", StringArgumentType.string())
+                              .then(CommandManager.argument("id", IdentifierArgumentType.identifier())
+                                  .executes(JEI::executeOpen)
+                              )
+                          )
+                      )
+                  )
+          );
+        });
+      }
+
+      private static int executeOpen(CommandContext<ServerCommandSource> context) throws CommandSyntaxException {
+        ServerPlayerEntity player = context.getSource().getPlayer();
+        if (player == null) return 1;
+
+        String type = StringArgumentType.getString(context, "type");
+        Identifier id = IdentifierArgumentType.getIdentifier(context, "id");
+        TargetType targetType = switch (type) {
+          case "item" -> TargetType.ITEM;
+          case "fluid" -> TargetType.FLUID;
+          default -> throw new IllegalArgumentException("Unexpected value: " + type);
+        };
+        new JeiOpenScreenMessage(id, targetType).sendTo(player);
+        return 1;
+      }
+
+    }
+
+    public static class Patchouli {
+
+      public static void register() {
+        CommandRegistrationEvent.EVENT.register((dispatcher, registry, selection) -> {
+          dispatcher.register(
+              CommandManager.literal("showcaser")
+                  .then(CommandManager.literal("patchouli")
+                      .then(CommandManager.literal("open")
+                          .then(CommandManager.argument("book", IdentifierArgumentType.identifier())
+                              .executes(Patchouli::executeOpenBook)
+                              .then(CommandManager.argument("entry", IdentifierArgumentType.identifier())
+                                  .then(CommandManager.argument("page", IntegerArgumentType.integer())
+                                      .executes(Patchouli::executeOpenEntry)
+                                  )
+                              )
+                          )
+                      )
+                  )
+          );
+        });
+      }
+
+      private static int executeOpenBook(CommandContext<ServerCommandSource> context) throws CommandSyntaxException {
+        ServerPlayerEntity player = context.getSource().getPlayer();
+        if (player == null) return 1;
+
+        Identifier book = IdentifierArgumentType.getIdentifier(context, "book");
+
+        new PatchouliOpenScreenMessage(book).sendTo(player);
+        return 1;
+      }
+
+      private static int executeOpenEntry(CommandContext<ServerCommandSource> context) throws CommandSyntaxException {
+        ServerPlayerEntity player = context.getSource().getPlayer();
+        if (player == null) return 1;
+
+        Identifier book = IdentifierArgumentType.getIdentifier(context, "book");
+        Identifier entry = IdentifierArgumentType.getIdentifier(context, "entry");
+        int page = IntegerArgumentType.getInteger(context, "page");
+
+        // could use PatchouliAPI.get().openBookEntry(player, book, entry, page);
+        // but other command already use client -> server -> client native impl
+        // so it is preferable to retain this "pipeline"
+
+        new PatchouliOpenScreenMessage(book, entry, page).sendTo(player);
+        return 1;
+      }
+
+    }
+
+  }
 
 }

@@ -20,14 +20,11 @@
 
 package io.github.lolens.showcaser.handler.conditional.forge;
 
-import dev.architectury.platform.Platform;
-import dev.architectury.utils.Env;
 import io.github.lolens.showcaser.Showcaser;
-import io.github.lolens.showcaser.api.event.AdapterRegistrationEvent;
+import io.github.lolens.showcaser.api.ShowcaserAPI;
 import io.github.lolens.showcaser.api.handler.HandlerResult;
-import io.github.lolens.showcaser.api.resource.MessageVerification;
+import io.github.lolens.showcaser.api.message.MessageVerification;
 import io.github.lolens.showcaser.api.resource.ShareableResource;
-import io.github.lolens.showcaser.client.adapter.AdapterRegistry;
 import io.github.lolens.showcaser.client.adapter.impl.forge.ReiAdapter;
 import io.github.lolens.showcaser.command.ServerCommands;
 import io.github.lolens.showcaser.network.Networking;
@@ -48,96 +45,79 @@ import java.util.Optional;
 
 import static io.github.lolens.showcaser.Showcaser.MOD_ID;
 import static io.github.lolens.showcaser.api.ShowcaserAPI.*;
+
 public class ReiHandlerImpl {
 
-    private static final Identifier ID = Identifier.of(MOD_ID, "rei");
+  private static final Identifier ID = Identifier.of(MOD_ID, "rei");
 
-    public static void register() {
-        ServerCommands.Conditional.REI.register();
-        Networking.Conditional.REI.register();
+  public static void register() {
+    ServerCommands.Conditional.REI.register();
+    Networking.Conditional.REI.register();
 
-        registerServer();
+    createShareHandlerBuilder(ID)
+        .createContext(() -> (screen, contextConsumer) -> {
+          Optional<ScreenOverlay> opt = REIRuntime.getInstance().getOverlay();
 
-        if (Platform.getEnvironment() == Env.CLIENT) {
-            registerClient();
-        }
-    }
+          if (opt.isEmpty()) return HandlerResult.PASS;
 
-    private static void registerServer() {
-        getHandlerBuilderFactory().createServerBuilder(ID)
-                .forContainer(null)
-                .process((player, context) -> {
-                    return context;
-                })
-                .register();
-    }
+          EntryStack<?> entryStack = opt.get().getEntryList().getFocusedStack();
 
-    private static void registerClient() {
-        getHandlerBuilderFactory().createClientBuilder(ID)
-                .forScreen(null)
-                .createContext((screen, contextConsumer) -> {
-                    Optional<ScreenOverlay> opt = REIRuntime.getInstance().getOverlay();
+          if (entryStack.isEmpty()) return HandlerResult.PASS;
 
-                    if (opt.isEmpty()) return HandlerResult.PASS;
+          EntryType<?> entryType = entryStack.getType();
+          NbtCompound entryNbt = entryStack.saveStack();
 
-                    EntryStack<?> entryStack = opt.get().getEntryList().getFocusedStack();
+          if (entryNbt == null) {
+            Showcaser.LOGGER.warn("Tried creating context for stack that cannot be saved to nbt. Screen: {}",
+                screen.getClass().getName());
+            return HandlerResult.PASS;
+          }
 
-                    if (entryStack.isEmpty()) return HandlerResult.PASS;
+          if (entryType == VanillaEntryTypes.ITEM) {
+            entryNbt.putString("type", "minecraft:item");
+            contextConsumer.accept(getContextFactory().create(ID)
+                .with("entry", entryNbt));
+            return HandlerResult.SUCCESS;
+          }
+          if (entryType == VanillaEntryTypes.FLUID) {
+            entryNbt.putString("type", "minecraft:fluid");
+            contextConsumer.accept(getContextFactory().create(ID)
+                .with("entry", entryNbt));
+            return HandlerResult.SUCCESS;
+          }
 
-                    EntryType<?> entryType = entryStack.getType();
-                    NbtCompound entryNbt = entryStack.saveStack();
+          return HandlerResult.PASS;
+        })
+        .display((player, context) -> {
+          ShareableResource resource = getAdapterRegistry().adapt(context);
 
-                    if (entryNbt == null) {
-                        Showcaser.LOGGER.warn("Tried creating context for stack that cannot be saved to nbt. Screen: {}",
-                                screen.getClass().getName());
-                        return HandlerResult.PASS;
-                    }
+          NbtCompound entryNbt = context.getCompound("entry");
+          EntryStack<?> entryStack = EntryStack.read(entryNbt);
+          EntryType<?> entryType = entryStack.getType();
+          MutableText text = Text.empty();
 
-                    if (entryType == VanillaEntryTypes.ITEM) {
-                        entryNbt.putString("type", "minecraft:item");
-                        contextConsumer.accept(getContextFactory().create(ID)
-                                .with("entry", entryNbt));
-                        return HandlerResult.SUCCESS;
-                    }
-                    if (entryType == VanillaEntryTypes.FLUID) {
-                        entryNbt.putString("type", "minecraft:fluid");
-                        contextConsumer.accept(getContextFactory().create(ID)
-                                .with("entry", entryNbt));
-                        return HandlerResult.SUCCESS;
-                    }
+          if (entryType == VanillaEntryTypes.ITEM) {
+            text = createChatMessageBuilder(player, resource, MessageVerification.NONE)
+                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,
+                    String.format("/showcaser rei open %s", entryStack.wildcard().saveStack())))
+                .withFormatting(Formatting.UNDERLINE)
+                .withTranslationKey("showcaser.chat.share_message.recipe")
+                .build();
+          }
+          if (entryType == VanillaEntryTypes.FLUID) {
+            text = createChatMessageBuilder(player, resource, MessageVerification.NONE)
+                .showAmount(false)
+                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,
+                    String.format("/showcaser rei open %s", entryStack.wildcard().saveStack())))
+                .withFormatting(Formatting.UNDERLINE)
+                .withTranslationKey("showcaser.chat.share_message.recipe")
+                .build();
+          }
 
-                    return HandlerResult.PASS;
-                })
-                .display((player, context) -> {
-                    ShareableResource resource = AdapterRegistry.adapt(context);
+          MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(text);
+        })
+        .adapter(ReiAdapter.INSTANCE)
+        .register();
+  }
 
-                    NbtCompound entryNbt = context.getCompound("entry");
-                    EntryStack<?> entryStack = EntryStack.read(entryNbt);
-                    EntryType<?> entryType = entryStack.getType();
-                    MutableText text = Text.empty();
-
-                    if (entryType == VanillaEntryTypes.ITEM) {
-                        text = getMessageBuilderFactory().create(context, player, resource, MessageVerification.NONE)
-                                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,
-                                        String.format("/showcaser rei open %s", entryStack.wildcard().saveStack())))
-                                .withFormatting(Formatting.UNDERLINE)
-                                .withTranslationKey("showcaser.chat.share_message.recipe")
-                                .build();
-                    }
-                    if (entryType == VanillaEntryTypes.FLUID) {
-                        text = getMessageBuilderFactory().create(context, player, resource, MessageVerification.NONE)
-                                .showAmount(false)
-                                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,
-                                        String.format("/showcaser rei open %s", entryStack.wildcard().saveStack())))
-                                .withFormatting(Formatting.UNDERLINE)
-                                .withTranslationKey("showcaser.chat.share_message.recipe")
-                                .build();
-                    }
-
-                    MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(text);
-                })
-                .register();
-
-        AdapterRegistrationEvent.EVENT.invoker().register(new ReiAdapter(ID));
-    }
 }

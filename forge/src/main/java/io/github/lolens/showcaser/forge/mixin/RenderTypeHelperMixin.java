@@ -35,15 +35,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(RenderTypeHelper.class)
 public class RenderTypeHelperMixin {
 
-    @Inject(method = "getFallbackItemRenderType", at = @At("HEAD"), cancellable = true)
-    private static void overrideRenderType(ItemStack stack, BakedModel model, boolean cull, CallbackInfoReturnable<RenderLayer> cir) {
-        if (RenderableHoverEvent.currentAlpha != 1) {
-            if (cull) {
-                cir.setReturnValue(TexturedRenderLayers.getEntityTranslucentCull());
-            } else {
-                cir.setReturnValue(TexturedRenderLayers.getItemEntityTranslucentCull());
-            }
-        }
+  @Inject(method = "getFallbackItemRenderType", at = @At("HEAD"), cancellable = true)
+  private static void overrideRenderType(ItemStack stack, BakedModel model, boolean cull, CallbackInfoReturnable<RenderLayer> cir) {
+    if (RenderableHoverEvent.currentAlpha != 1) {
+      if (cull) {
+        cir.setReturnValue(TexturedRenderLayers.getEntityTranslucentCull());
+      } else {
+        cir.setReturnValue(TexturedRenderLayers.getItemEntityTranslucentCull());
+      }
     }
+  }
 
 }

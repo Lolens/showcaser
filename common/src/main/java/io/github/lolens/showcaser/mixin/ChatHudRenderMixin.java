@@ -74,18 +74,18 @@ public abstract class ChatHudRenderMixin {
     @Unique
     private void showcaser$renderIcons(DrawContext context, OrderedText originalText, int baseX, int baseY, float alpha) {
         final float[] currentX = {0};
-        final float scale = (float) getChatScale();
+        final float chatScale = (float) getChatScale();
 
         originalText.accept((index, style, codePoint) -> {
             if (codePoint == ResourceUtils.MARKER) {
                 HoverEvent hover = style.getHoverEvent();
                 if (hover instanceof RenderableHoverEvent renderableHover) {
 
-                    float renderX = baseX + currentX[0] * scale;
+                    float renderX = baseX + currentX[0] * chatScale;
                     float renderY = baseY;
 
                     RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, alpha);
-                    renderableHover.getRenderer().render(context, renderX, renderY, scale, alpha);
+                    renderableHover.getRenderer().render(context, renderX, renderY, chatScale, alpha);
                     RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
 
                 }

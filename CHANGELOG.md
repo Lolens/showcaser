@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.0.0-rc.1]
+
+### Changes
+- Refactoring and changes to the mod's API
+
 ## [1.7.4] - 2026-05-26
 
 ### Added

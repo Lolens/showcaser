@@ -23,8 +23,8 @@ package io.github.lolens.showcaser.handler.conditional;
 import dev.architectury.injectables.annotations.ExpectPlatform;
 
 public class ReiHandler {
-    @ExpectPlatform
-    public static void register() {
-        throw new AssertionError();
-    }
+  @ExpectPlatform
+  public static void register() {
+    throw new AssertionError();
+  }
 }

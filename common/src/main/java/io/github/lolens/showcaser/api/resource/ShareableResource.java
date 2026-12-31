@@ -25,20 +25,55 @@ import net.minecraft.text.Text;
 
 import java.util.List;
 
+/**
+ * A resource that can be shown to other players in chat, such as an item or a fluid.
+ * <p>
+ * All methods are called on the client side.
+ */
 public interface ShareableResource extends IconRenderer {
 
-    Object get();
+  /**
+   * @return the underlying object, for example an {@code ItemStack};
+   *         its type depends on the implementation
+   */
+  Object get();
 
-    boolean isEmpty();
+  /**
+   * @return the name as the sharing player sees it, including a custom name if there is one
+   */
+  Text getDisplayName();
 
-    Text getDisplayName();
+  /**
+   * Returns the name ignoring any custom name given by a player.
+   * Same as {@link #getDisplayName()} for resources that cannot be renamed.
+   *
+   * @return the original name of the resource
+   */
+  Text getOriginalName();
 
-    long getAmount();
+  /**
+   * @return the amount of the resource; the unit depends on the resource type
+   */
+  long getAmount();
 
-    List<Text> getTooltip();
+  /**
+   * @return the tooltip lines of the resource
+   */
+  List<Text> getTooltip();
 
-    // content is the "x2 stone" or "1 B Water" text
-    Text getContent(boolean showAmount, boolean ignoreCustomName, Text forcedName);
+  /**
+   * Adds this resource's amount to a name, formatted as suits the resource type.
+   * <br>
+   * The name is chosen by the caller because it may be forced and differ from other {@code get..Name} methods
+   * <p>
+   * Implementations must not modify the given text and may return it as is
+   * if the amount is not worth showing (e.g. {@code 1x stone} doesn't actually have the count).
+   *
+   * @param name name to combine with the amount
+   * @return the name with the amount
+   */
+  Text withAmount(Text name);
 
-    void render(DrawContext context, float x, float y, float scale, float alpha);
+  @Override
+  void render(DrawContext context, float x, float y, float scale, float alpha);
 }

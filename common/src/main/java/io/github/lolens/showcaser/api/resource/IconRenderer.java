@@ -21,9 +21,21 @@
 package io.github.lolens.showcaser.api.resource;
 
 import net.minecraft.client.gui.DrawContext;
+import org.jetbrains.annotations.ApiStatus;
 
+@ApiStatus.Internal
 @FunctionalInterface
 public interface IconRenderer {
-    void render(DrawContext context, float x, float y, float scale, float alpha);
+
+  /**
+   * Draws the icon of the resource.
+   *
+   * @param context draw context
+   * @param x       horizontal position
+   * @param y       vertical position
+   * @param scale   size multiplier of the icon
+   * @param alpha   opacity from {@code 0} to {@code 1}
+   */
+  void render(DrawContext context, float x, float y, float scale, float alpha);
 
 }

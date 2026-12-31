@@ -21,15 +21,12 @@
 package io.github.lolens.showcaser.handler.conditional.fabric;
 
 import dev.architectury.fluid.FluidStack;
-import dev.architectury.platform.Platform;
-import dev.architectury.utils.Env;
-import io.github.lolens.showcaser.api.event.AdapterRegistrationEvent;
+import io.github.lolens.showcaser.api.ShowcaserAPI;
 import io.github.lolens.showcaser.api.handler.HandlerResult;
-import io.github.lolens.showcaser.api.resource.MessageVerification;
-import io.github.lolens.showcaser.api.resource.ShareableFluidStack;
-import io.github.lolens.showcaser.api.resource.ShareableItemStack;
+import io.github.lolens.showcaser.api.message.MessageVerification;
+import io.github.lolens.showcaser.api.resource.impl.ShareableFluidStack;
+import io.github.lolens.showcaser.api.resource.impl.ShareableItemStack;
 import io.github.lolens.showcaser.api.resource.ShareableResource;
-import io.github.lolens.showcaser.client.adapter.AdapterRegistry;
 import io.github.lolens.showcaser.client.adapter.impl.fabric.JeiAdapter;
 import io.github.lolens.showcaser.fabric.command.FabricServerCommands;
 import io.github.lolens.showcaser.fabric.network.FabricNetworking;
@@ -44,7 +41,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.text.ClickEvent;
 import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 
@@ -53,96 +49,76 @@ import static io.github.lolens.showcaser.api.ShowcaserAPI.*;
 
 public class JeiHandlerImpl {
 
-    private static final Identifier ID = Identifier.of(MOD_ID, "jei");
+  private static final Identifier ID = Identifier.of(MOD_ID, "jei");
 
-    public static void register() {
-        FabricServerCommands.Conditional.JEI.register();
-        FabricNetworking.Conditional.JEI.register();
+  public static void register() {
+    FabricServerCommands.Conditional.JEI.register();
+    FabricNetworking.Conditional.JEI.register();
 
-        registerServer();
+    createShareHandlerBuilder(ID)
+        .createContext(() -> (screen, contextConsumer) -> {
+          // remapping goes wrong while compiling against api from
+          // suggested repo so curse.maven is used and project is compiled
+          // using full JEI mod and Internal.getJeiRuntime is probably stable enough
+          IJeiRuntime runtime = Internal.getJeiRuntime(); // throws IllegalState if null
 
-        if (Platform.getEnvironment() == Env.CLIENT) {
-            registerClient();
-        }
-    }
+          IRecipesGui recipesGui = runtime.getRecipesGui();
 
-    private static void registerServer() {
-        getHandlerBuilderFactory().createServerBuilder(ID)
-                .forContainer(null)
-                .process((player, context) -> {
-                    return context;
-                })
-                .register();
-    }
+          // try to get item stack from overlay and then from the recipe gui if it is null
+          ItemStack stack = runtime.getIngredientListOverlay().getIngredientUnderMouse(VanillaTypes.ITEM_STACK);
+          if (stack == null) stack = recipesGui.getIngredientUnderMouse(VanillaTypes.ITEM_STACK).orElse(null);
 
-    private static void registerClient() {
-        getHandlerBuilderFactory().createClientBuilder(ID)
-                .forScreen(null)
-                .priority(200)
-                .createContext((screen, contextConsumer) -> {
-                    // remapping goes wrong while compiling against api from
-                    // suggested repo so curse.maven is used and project is compiled
-                    // using full JEI mod and Internal.getJeiRuntime is probably stable enough
-                    IJeiRuntime runtime = Internal.getJeiRuntime(); // throws IllegalState if null
+          if (stack != null) {
+            NbtCompound entryNbt = new NbtCompound();
+            stack.writeNbt(entryNbt);
+            contextConsumer.accept(
+                getContextFactory().create(ID)
+                    .with("entry", entryNbt)
+                    .with("type", "minecraft:item")
+            );
+            return HandlerResult.SUCCESS;
+          }
 
-                    IRecipesGui recipesGui = runtime.getRecipesGui();
+          IJeiFluidIngredient fluidIngredient = runtime.getIngredientListOverlay().getIngredientUnderMouse(FabricTypes.FLUID_STACK);
+          if (fluidIngredient == null)
+            fluidIngredient = recipesGui.getIngredientUnderMouse(FabricTypes.FLUID_STACK).orElse(null);
 
-                    // try to get item stack from overlay and then from the recipe gui if it is null
-                    ItemStack stack = runtime.getIngredientListOverlay().getIngredientUnderMouse(VanillaTypes.ITEM_STACK);
-                    if (stack == null) stack = recipesGui.getIngredientUnderMouse(VanillaTypes.ITEM_STACK).orElse(null);
+          if (fluidIngredient != null) {
+            FluidStack fluidStack = FluidStack.create(fluidIngredient.getFluid(), 1000);
+            NbtCompound entryNbt = new NbtCompound();
+            fluidStack.write(entryNbt);
+            contextConsumer.accept(
+                getContextFactory().create(ID)
+                    .with("entry", entryNbt)
+                    .with("type", "minecraft:fluid")
+            );
+            return HandlerResult.SUCCESS;
+          }
+          return HandlerResult.PASS;
+        })
+        .display((player, context) -> {
+          ShareableResource resource = getAdapterRegistry().adapt(context);
 
-                    if (stack != null) {
-                        NbtCompound entryNbt = new NbtCompound();
-                        stack.writeNbt(entryNbt);
-                        contextConsumer.accept(
-                                getContextFactory().create(ID)
-                                        .with("entry", entryNbt)
-                                        .with("type", "minecraft:item")
-                        );
-                        return HandlerResult.SUCCESS;
-                    }
+          String clickEventString;
+          if (resource instanceof ShareableItemStack stack) {
+            clickEventString = String.format("/showcaser jei open item %s", stack.getRegistryId());
+          } else if (resource instanceof ShareableFluidStack stack) {
+            clickEventString = String.format("/showcaser jei open fluid %s", stack.getRegistryId());
+          } else {
+            return;
+          }
 
-                    IJeiFluidIngredient fluidIngredient = runtime.getIngredientListOverlay().getIngredientUnderMouse(FabricTypes.FLUID_STACK);
-                    if (fluidIngredient == null)
-                        fluidIngredient = recipesGui.getIngredientUnderMouse(FabricTypes.FLUID_STACK).orElse(null);
+          MutableText text = createChatMessageBuilder(player, resource, MessageVerification.NONE)
+              .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, clickEventString))
+              .withFormatting(Formatting.UNDERLINE)
+              .showAmount(false)
+              .withTranslationKey("showcaser.chat.share_message.recipe")
+              .build();
 
-                    if (fluidIngredient != null) {
-                        FluidStack fluidStack = FluidStack.create(fluidIngredient.getFluid(), 1000);
-                        NbtCompound entryNbt = new NbtCompound();
-                        fluidStack.write(entryNbt);
-                        contextConsumer.accept(
-                                getContextFactory().create(ID)
-                                        .with("entry", entryNbt)
-                                        .with("type", "minecraft:fluid")
-                        );
-                        return HandlerResult.SUCCESS;
-                    }
-                    return HandlerResult.PASS;
-                })
-                .display((player, context) -> {
-                    ShareableResource resource = AdapterRegistry.adapt(context);
-
-                    String clickEventString;
-                    if (resource instanceof ShareableItemStack stack) {
-                        clickEventString = String.format("/showcaser jei open item %s", stack.getRegistryId());
-                    } else if (resource instanceof ShareableFluidStack stack) {
-                        clickEventString = String.format("/showcaser jei open fluid %s", stack.getRegistryId());
-                    } else {
-                        return;
-                    }
-
-                    MutableText text = getMessageBuilderFactory().create(context, player, resource, MessageVerification.NONE)
-                            .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, clickEventString))
-                            .withFormatting(Formatting.UNDERLINE)
-                            .withTranslationKey("showcaser.chat.share_message.recipe")
-                            .build();
-
-                    MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(text);
-                })
-                .register();
-
-        AdapterRegistrationEvent.EVENT.invoker().register(new JeiAdapter(ID));
-    }
-
+          MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(text);
+        })
+        .adapter(JeiAdapter.INSTANCE)
+        .register();
+  }
 
 }

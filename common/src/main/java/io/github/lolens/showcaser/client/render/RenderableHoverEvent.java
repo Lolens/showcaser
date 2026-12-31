@@ -20,7 +20,6 @@
 
 package io.github.lolens.showcaser.client.render;
 
-import io.github.lolens.showcaser.Showcaser;
 import io.github.lolens.showcaser.api.resource.IconRenderer;
 import io.github.lolens.showcaser.util.PlatformUtils;
 import net.minecraft.item.ItemStack;
@@ -28,7 +27,6 @@ import net.minecraft.text.HoverEvent;
 import net.minecraft.text.Text;
 
 import static io.github.lolens.showcaser.util.ResourceUtils.INV_CHAR_STR;
-import static io.github.lolens.showcaser.util.ResourceUtils.SPACE_STR;
 
 public class RenderableHoverEvent extends HoverEvent {
 

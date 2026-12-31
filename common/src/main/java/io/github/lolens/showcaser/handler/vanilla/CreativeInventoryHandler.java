@@ -20,15 +20,12 @@
 
 package io.github.lolens.showcaser.handler.vanilla;
 
-import dev.architectury.platform.Platform;
-import dev.architectury.utils.Env;
-import io.github.lolens.showcaser.api.event.AdapterRegistrationEvent;
+import io.github.lolens.showcaser.api.ShowcaserAPI;
+import io.github.lolens.showcaser.api.adapter.ItemStackAdapter;
 import io.github.lolens.showcaser.api.handler.HandlerResult;
-import io.github.lolens.showcaser.api.resource.MessageVerification;
+import io.github.lolens.showcaser.api.message.MessageVerification;
 import io.github.lolens.showcaser.api.resource.ShareableResource;
 import io.github.lolens.showcaser.api.sharecontext.ShareContext;
-import io.github.lolens.showcaser.client.adapter.AdapterRegistry;
-import io.github.lolens.showcaser.client.adapter.impl.ItemStackAdapter;
 import io.github.lolens.showcaser.mixin.CreativeInventoryScreenHandlerMixin;
 import io.github.lolens.showcaser.mixin.CreativeInventoryScreenMixin;
 import io.github.lolens.showcaser.mixin.HandledScreenMixin;
@@ -44,97 +41,84 @@ import static io.github.lolens.showcaser.Showcaser.MOD_ID;
 import static io.github.lolens.showcaser.api.ShowcaserAPI.*;
 
 public class CreativeInventoryHandler {
-    private static final Identifier ID = Identifier.of(MOD_ID, "creative_inventory");
+  private static final Identifier ID = Identifier.of(MOD_ID, "creative_inventory");
 
-    public static void register() {
-        registerServer();
+  public static void register() {
 
-        if (Platform.getEnvironment() == Env.CLIENT) {
-            registerClient();
-        }
-    }
+    ShowcaserAPI.createShareHandlerBuilder(ID)
+        .forScreen(() -> CreativeInventoryScreen.class)
+        .createContext(() -> (screen, contextConsumer) -> {
+          CreativeInventoryScreen.CreativeScreenHandler handler = screen.getScreenHandler();
 
-    private static void registerServer() {
-        getHandlerBuilderFactory().createServerBuilder(ID)
-                .forContainer(null) // does not exist at server
-                .process((player, context) -> {
-                    if (!player.isCreative()) return null;
+          ItemGroup.Type type = ((CreativeInventoryScreenMixin) screen).showcaser$getSelectedTab().getType();
 
-                    return getContextFactory().create(ID)
-                            .withItemStack(context.getItemStack());
-                })
-                .register();
-    }
+          Slot slot = ((HandledScreenMixin) screen).showcaser$getFocusedSlot();
+          if (slot == null) return HandlerResult.PASS;
 
-    private static void registerClient() {
-        getHandlerBuilderFactory().<CreativeInventoryScreen>createClientBuilder(ID)
-                .forScreen(CreativeInventoryScreen.class)
-                .createContext((screen, contextConsumer) -> {
-                    CreativeInventoryScreen.CreativeScreenHandler handler = screen.getScreenHandler();
+          switch (type) {
+            case INVENTORY -> {
+              if (slot.hasStack()) {
+                ShareContext shareContext = getContextFactory().create(
+                        ID,
+                        screen.getScreenHandler().syncId)
+                    .withItemStack(slot.getStack());
+                contextConsumer.accept(shareContext);
+                return HandlerResult.SUCCESS;
+              }
+            }
 
-                    ItemGroup.Type type = ((CreativeInventoryScreenMixin) screen).showcaser$getSelectedTab().getType();
+            case CATEGORY -> {
+              // hotbar slots
 
-                    Slot slot = ((HandledScreenMixin) screen).showcaser$getFocusedSlot();
-                    if (slot == null) return HandlerResult.PASS;
+              if (slot.id >= 45 && slot.id <= 53) {
 
-                    switch (type) {
-                        case INVENTORY -> {
-                            if (slot.hasStack()) {
-                                ShareContext shareContext = getContextFactory().create(
-                                                ID,
-                                                screen.getScreenHandler().syncId)
-                                        .withItemStack(slot.getStack());
-                                contextConsumer.accept(shareContext);
-                                return HandlerResult.SUCCESS;
-                            }
-                        }
+                // fixes sharing empty hotbar slots while in category
+                if (!slot.hasStack()) return HandlerResult.STOP;
 
-                        case CATEGORY -> {
-                            // hotbar slots
+                ShareContext shareContext = getContextFactory().create(
+                        ID,
+                        screen.getScreenHandler().syncId)
+                    .withItemStack(slot.getStack());
+                contextConsumer.accept(shareContext);
+                return HandlerResult.SUCCESS;
+              }
 
-                            if (slot.id >= 45 && slot.id <= 53) {
+              float scrollPosition = ((CreativeInventoryScreenMixin) screen).showcaser$getScrollPosition();
+              int row = ((CreativeInventoryScreenHandlerMixin) screen.getScreenHandler()).showcaser$getRow(scrollPosition);
+              int listId = slot.id + (9 * row);
 
-                                // fixes sharing empty hotbar slots while in category
-                                if (!slot.hasStack()) return HandlerResult.STOP;
+              // do not allow fallback handler handle this
+              if (listId >= handler.itemList.size()) return HandlerResult.STOP;
 
-                                ShareContext shareContext = getContextFactory().create(
-                                                ID,
-                                                screen.getScreenHandler().syncId)
-                                        .withItemStack(slot.getStack());
-                                contextConsumer.accept(shareContext);
-                                return HandlerResult.SUCCESS;
-                            }
+              ItemStack stack = screen.getScreenHandler().itemList.get(slot.id + (9 * row));
+              ShareContext shareContext = getContextFactory().create(
+                      ID,
+                      screen.getScreenHandler().syncId)
+                  .withItemStack(stack);
 
-                            float scrollPosition = ((CreativeInventoryScreenMixin) screen).showcaser$getScrollPosition();
-                            int row = ((CreativeInventoryScreenHandlerMixin) screen.getScreenHandler()).showcaser$getRow(scrollPosition);
-                            int listId = slot.id + (9 * row);
+              contextConsumer.accept(shareContext);
+              return HandlerResult.SUCCESS;
+            }
+          }
 
-                            // do not allow fallback handler handle this
-                            if (listId >= handler.itemList.size()) return HandlerResult.STOP;
+          return HandlerResult.STOP;
+        })
+        .process((screenHandler, player, context) -> {
+          if (!player.isCreative()) return null; // todo make proper outcome
 
-                            ItemStack stack = screen.getScreenHandler().itemList.get(slot.id + (9 * row));
-                            ShareContext shareContext = getContextFactory().create(
-                                            ID,
-                                            screen.getScreenHandler().syncId)
-                                    .withItemStack(stack);
+          return getContextFactory().create(ID)
+              .withItemStack(context.getItemStack());
+        })
+        .display((player, context) -> {
+          ShareableResource resource = ShowcaserAPI.getAdapterRegistry().adapt(context);
 
-                            contextConsumer.accept(shareContext);
-                            return HandlerResult.SUCCESS;
-                        }
-                    }
+          MutableText text = ShowcaserAPI.createChatMessageBuilder(player, resource, MessageVerification.VERIFIED)
+              .build();
 
-                    return HandlerResult.STOP;
-                })
-                .display((player, context) -> {
-                    ShareableResource resource = AdapterRegistry.adapt(context);
+          MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(text);
+        })
+        .adapter(ItemStackAdapter.INSTANCE)
+        .register();
+  }
 
-                    MutableText text = getMessageBuilderFactory().create(context, player, resource, MessageVerification.VERIFIED)
-                            .build();
-
-                    MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(text);
-                })
-                .register();
-
-        AdapterRegistrationEvent.EVENT.invoker().register(new ItemStackAdapter(ID));
-    }
 }

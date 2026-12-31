@@ -20,13 +20,31 @@
 
 package io.github.lolens.showcaser.api.handler;
 
+
+/**
+ * Handlers are trying to sequentially create context.
+ * <p>
+ * {@link #PASS} is used when a handler cannot create a context on the screen it is working on. It passes the screen to the next handler.
+ * <p>
+ * {@link #SUCCESS} is used if context is created successfully. It prevents further execution.
+ * <p>
+ * {@link #STOP} is used when handler execution has led to a situation when context can't be created but further execution is also meaningless.
+ *
+ * @implNote {@link #SUCCESS} and {@link #STOP} work the same internally. But help to semantically differ the code
+ */
 public enum HandlerResult {
-    /** Handler created context successfully. Stops further processing */
-    SUCCESS,
+  /**
+   * Handler created context successfully. Stops further processing.
+   */
+  SUCCESS,
 
-    /** Handler cant create context and passes screen to another ClientHandler */
-    PASS,
+  /**
+   * Handler can't create context and passes screen to the next one.
+   */
+  PASS,
 
-    /** Handler cant create context and stops further processing to avoid some unwanted behavior */
-    STOP
+  /**
+   * Handler can't create context and stops further processing to avoid some unwanted behavior.
+   */
+  STOP
 }

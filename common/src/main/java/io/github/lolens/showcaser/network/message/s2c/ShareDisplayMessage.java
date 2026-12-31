@@ -25,44 +25,48 @@ import dev.architectury.networking.simple.BaseS2CMessage;
 import dev.architectury.networking.simple.MessageType;
 import io.github.lolens.showcaser.Showcaser;
 import io.github.lolens.showcaser.api.sharecontext.ShareContext;
-import io.github.lolens.showcaser.config.ConfigManager;
 import io.github.lolens.showcaser.core.ShareContextImpl;
 import io.github.lolens.showcaser.network.Networking;
-import io.github.lolens.showcaser.registry.ClientHandlerRegistry;
+import io.github.lolens.showcaser.client.registry.ClientHandlerRegistry;
 import net.minecraft.network.PacketByteBuf;
 
 public class ShareDisplayMessage extends BaseS2CMessage {
 
-    String senderName;
-    ShareContext shareContext;
+  String senderName;
+  ShareContext shareContext;
 
-    public ShareDisplayMessage(PacketByteBuf buf) {
-        this.shareContext = ShareContextImpl.deserialize(buf);
-        this.senderName = buf.readString();
+  public ShareDisplayMessage(PacketByteBuf buf) {
+    this.shareContext = ShareContextImpl.deserialize(buf);
+    this.senderName = buf.readString();
+  }
+
+  public ShareDisplayMessage(ShareContext context, String senderName) {
+    this.shareContext = context;
+    this.senderName = senderName;
+
+    Showcaser.LOGGER.debug("new S2C DisplayMessage: {}", shareContext);
+  }
+
+  @Override
+  public MessageType getType() {
+    return Networking.MessageTypes.S2C.SHARE_DISPLAY;
+  }
+
+  @Override
+  public void write(PacketByteBuf buf) {
+    ((ShareContextImpl) shareContext).serialize(buf);
+    buf.writeString(senderName);
+  }
+
+  @Override
+  public void handle(NetworkManager.PacketContext context) {
+    Showcaser.LOGGER.debug("Client received ShareDisplayMessage");
+    var displayHandler = ClientHandlerRegistry.getClientDisplayHandler(shareContext.getId());
+    if (displayHandler != null) {
+      displayHandler.display(senderName, shareContext);
+      return;
     }
 
-    public ShareDisplayMessage(ShareContext context, String senderName) {
-        this.shareContext = context;
-        this.senderName = senderName;
-
-        Showcaser.LOGGER.debug("new S2C DisplayMessage: {}", shareContext);
-    }
-
-    @Override
-    public MessageType getType() {
-        return Networking.MessageTypes.S2C.SHARE_DISPLAY;
-    }
-
-    @Override
-    public void write(PacketByteBuf buf) {
-        ((ShareContextImpl) shareContext).serialize(buf);
-        buf.writeString(senderName);
-    }
-
-    @Override
-    public void handle(NetworkManager.PacketContext context) {
-        Showcaser.LOGGER.debug("Client received ShareDisplayMessage");
-
-        ClientHandlerRegistry.getClientDisplayHandler(shareContext.getId()).display(senderName, shareContext);
-    }
+    Showcaser.LOGGER.warn("Client tried to display resource but no suitable handler was found. ");
+  }
 }

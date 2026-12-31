@@ -32,15 +32,12 @@ import appeng.menu.slot.FakeSlot;
 import appeng.menu.slot.PatternTermSlot;
 import dev.architectury.platform.Platform;
 import dev.architectury.utils.Env;
-import io.github.lolens.showcaser.api.event.AdapterRegistrationEvent;
+import io.github.lolens.showcaser.api.ShowcaserAPI;
 import io.github.lolens.showcaser.api.handler.HandlerResult;
-import io.github.lolens.showcaser.api.resource.MessageVerification;
+import io.github.lolens.showcaser.api.message.MessageVerification;
 import io.github.lolens.showcaser.api.resource.ShareableResource;
 import io.github.lolens.showcaser.api.sharecontext.ShareContext;
-import io.github.lolens.showcaser.client.ClientHandlerCache;
-import io.github.lolens.showcaser.client.adapter.AdapterRegistry;
 import io.github.lolens.showcaser.client.adapter.impl.fabric.Ae2Adapter;
-import io.github.lolens.showcaser.exception.ServerShareProcessingException;
 import io.github.lolens.showcaser.fabric.mixin.MEStorageMenuInvoker;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.nbt.NbtCompound;
@@ -50,88 +47,74 @@ import net.minecraft.util.Identifier;
 
 import static io.github.lolens.showcaser.Showcaser.MOD_ID;
 import static io.github.lolens.showcaser.api.ShowcaserAPI.*;
-import static io.github.lolens.showcaser.util.HandlerUtils.getHandler;
-import static io.github.lolens.showcaser.util.HandlerUtils.isValidSyncId;
 
-@SuppressWarnings("rawtypes")
 public class Ae2HandlerImpl {
-    private static final Identifier ID = Identifier.of(MOD_ID, "ae2");
+  private static final Identifier ID = Identifier.of(MOD_ID, "ae2");
 
-    public static void register() {
+  public static void register() {
 
-        registerServer();
-
-        if (Platform.getEnvironment() == Env.CLIENT) {
-            ClientHandlerCache.blacklistWithInheritors(UpgradeableScreen.class);
-            registerClient();
-        }
+    if (Platform.getEnvironment() == Env.CLIENT) {
+      ShowcaserAPI.getExclusionRegistry().blacklistWithInheritors(UpgradeableScreen.class);
     }
 
-    private static void registerServer() {
-        getHandlerBuilderFactory().<AEBaseMenu>createServerBuilder(ID)
-                .forContainer(AEBaseMenu.class)
-                .process((player, context) -> {
-                    if (!isValidSyncId(player, context.getSyncId()))
-                        throw new ServerShareProcessingException(context, player, ServerShareProcessingException.SYNC_ID_NOT_VALID);
+    ShowcaserAPI.createShareHandlerBuilder(ID)
+        .forScreen(() -> MEStorageScreen.class)
+        .createContext(() -> (screen, contextConsumer) -> {
+          Slot slot = screen.getSlotUnderMouse();
 
-                    MEStorageMenu menu = (MEStorageMenu) getHandler(player);
+          // prevent fallback handler handling for slots that can be filled with ghost items
+          if (slot instanceof FakeSlot || slot instanceof PatternTermSlot) return HandlerResult.STOP;
 
-                    long serial = context.getLong("serial");
+          if (slot instanceof RepoSlot repoSlot && repoSlot.hasStack()) {
 
-                    AEKey key = ((MEStorageMenuInvoker) menu).showcaser$getStackBySerial(serial);
+            GridInventoryEntry entry = repoSlot.getEntry();
 
-                    long amount = menu.getHost().getInventory().extract(
-                            key,
-                            Long.MAX_VALUE,
-                            Actionable.SIMULATE,
-                            menu.getActionSource()
-                    );
+            // for cases when "something" is 0 and displayed for crafting availability reason
+            if (entry.getStoredAmount() == 0) return HandlerResult.STOP;
 
-                    NbtCompound keyCompound = key.toTagGeneric();
-                    return getContextFactory().create(ID)
-                            .with("key", keyCompound)
-                            .withAmount(amount); // amount in droplets on fabric. Gets converted at display
-                })
-                .register();
-    }
+            ShareContext context = getContextFactory().create(
+                ID,
+                screen.getScreenHandler().syncId
+            ).with("serial", entry.getSerial());
 
-    private static void registerClient() {
-        getHandlerBuilderFactory().<MEStorageScreen>createClientBuilder(ID)
-                .forScreen(MEStorageScreen.class)
-                .createContext((screen, contextConsumer) -> {
-                    Slot slot = screen.getSlotUnderMouse();
+            contextConsumer.accept(context);
+            return HandlerResult.SUCCESS;
+          }
+          return HandlerResult.PASS;
+        })
+        .forHandler(AEBaseMenu.class)
+        .process((aeBaseMenu, player, context) -> {
+          MEStorageMenu menu = (MEStorageMenu) aeBaseMenu;
 
-                    // prevent fallback handler handling for slots that can be filled with ghost items
-                    if (slot instanceof FakeSlot || slot instanceof PatternTermSlot) return HandlerResult.STOP;
+          long serial = context.getLong("serial");
 
-                    if (slot instanceof RepoSlot repoSlot && repoSlot.hasStack()) {
+          AEKey key = ((MEStorageMenuInvoker) menu).showcaser$getStackBySerial(serial);
 
-                        GridInventoryEntry entry = repoSlot.getEntry();
+          long amount = menu.getHost().getInventory().extract(
+              key,
+              Long.MAX_VALUE,
+              Actionable.SIMULATE,
+              menu.getActionSource()
+          );
 
-                        // for cases when "something" is 0 and displayed for crafting availability reason
-                        if (entry.getStoredAmount() == 0) return HandlerResult.STOP;
+          NbtCompound keyCompound = key.toTagGeneric();
+          return getContextFactory().create(ID)
+              .with("key", keyCompound)
+              .withAmount(amount); // amount in droplets on fabric. Gets converted at display
+        })
 
-                        ShareContext context = getContextFactory().create(
-                                ID,
-                                screen.getScreenHandler().syncId
-                        ).with("serial", entry.getSerial());
+        .display((player, context) -> {
+          ShareableResource resource = ShowcaserAPI.getAdapterRegistry().adapt(context);
 
-                        contextConsumer.accept(context);
-                        return HandlerResult.SUCCESS;
-                    }
-                    return HandlerResult.PASS;
-                })
-                .display((player, context) -> {
-                    ShareableResource resource = AdapterRegistry.adapt(context);
+          MutableText text = ShowcaserAPI.createChatMessageBuilder(player, resource, MessageVerification.VERIFIED)
+              .showAmount(true)
+              .build();
 
-                    MutableText text = getMessageBuilderFactory().create(context, player, resource, MessageVerification.VERIFIED)
-                            .showAmount(true)
-                            .build();
+          MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(text);
+        })
+        .adapter(Ae2Adapter.INSTANCE)
+        .register();
 
-                    MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(text);
-                })
-                .register();
+  }
 
-        AdapterRegistrationEvent.EVENT.invoker().register(new Ae2Adapter(ID));
-    }
 }

@@ -20,24 +20,26 @@
 
 package io.github.lolens.showcaser.util;
 
+import io.github.lolens.showcaser.exception.ServerShareProcessingException;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.screen.ScreenHandler;
 
 public final class HandlerUtils {
 
-    private HandlerUtils() {
-    }
+  private HandlerUtils() {
+  }
 
-    public static ScreenHandler getHandler(PlayerEntity player) {
-        return player.currentScreenHandler;
-    }
+  public static ScreenHandler getHandler(PlayerEntity player) {
+    return player.currentScreenHandler;
+  }
 
-    public static boolean isValidSyncId(PlayerEntity player, int syncId) {
-        return player.currentScreenHandler.syncId == syncId;
-    }
+  public static boolean isValidSlotIndex(int index, ScreenHandler handler) {
+    return (handler.slots.size() > index && index >= 0);
+  }
 
-    public static boolean isValidSlot(int index, ScreenHandler handler) {
-        return (handler.slots.size() > index && index >= 0);
-    }
+  public static void throwIfNotValidSlotIndex(int index, ScreenHandler handler) {
+    if (isValidSlotIndex(index, handler))
+      throw new ServerShareProcessingException(ServerShareProcessingException.SLOT_NOT_VALID);
+  }
 
 }

@@ -23,17 +23,32 @@ package io.github.lolens.showcaser.api.adapter;
 import io.github.lolens.showcaser.api.resource.ShareableResource;
 import io.github.lolens.showcaser.api.sharecontext.ShareContext;
 import net.minecraft.util.Identifier;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Optional;
 
+/**
+ * Converts a {@link ShareContext} into a {@link ShareableResource}.
+ * <p>
+ * An adapter is not bound to a handler and one instance may be registered for several handlers,
+ * therefore implementations must be stateless.
+ */
+@FunctionalInterface
 public interface ShareContextAdapter {
 
-    Identifier getHandlerId();
+  /**
+   * Tries to adapt a context received from the server. Called on the client.
+   *
+   * @param context context to adapt
+   * @return the resource, or an empty {@code Optional} if this adapter cannot handle the context
+   */
+  @NotNull Optional<ShareableResource> adapt(@NotNull ShareContext context);
 
-    Optional<ShareableResource> adapt(ShareContext context);
-
-    default int getPriority() {
-        return 100;
-    }
+  /**
+   * @return order among adapters of one handler; lower values are tried first
+   */
+  default int getPriority() {
+    return 100;
+  }
 
 }

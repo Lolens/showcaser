@@ -29,69 +29,69 @@ import io.github.lolens.showcaser.fabric.network.message.s2c.conditional.ftbques
 public class FabricNetworking {
 
 
-    public static class Conditional {
+  public static class Conditional {
 
-        public static class FTBQuests {
+    public static class FTBQuests {
 
-            public static class MessageTypes {
+      public static class MessageTypes {
 
-                public static class S2C {
-                    public static MessageType FTBQUESTS_OPEN_SCREEN;
-                }
-
-            }
-
-            public static void register() {
-                MessageTypes.S2C.FTBQUESTS_OPEN_SCREEN = Networking.getNetworkManager().registerS2C(
-                        "s2c_ftbquests_open_screen",
-                        FtbQuestsOpenScreenMessage::new
-                );
-
-            }
-
-
-        } // end static class FTBQuests
-
-        public static class JEI {
-
-            public static class MessageTypes {
-
-                public static class S2C {
-                    public static MessageType JEI_OPEN_SCREEN;
-                }
-
-            }
-
-            public static void register() {
-                MessageTypes.S2C.JEI_OPEN_SCREEN = Networking.getNetworkManager().registerS2C(
-                        "s2c_jei_open_screen",
-                        JeiOpenScreenMessage::new
-                );
-
-            }
-
-        } // end static class JEI
-
-        public static class Patchouli {
-
-            public static class MessageTypes {
-
-                public static class S2C {
-                    public static MessageType PATCHOULI_OPEN_SCREEN;
-                }
-
-            }
-
-            public static void register() {
-                MessageTypes.S2C.PATCHOULI_OPEN_SCREEN = Networking.getNetworkManager().registerS2C(
-                        "s2c_patchouli_open_screen",
-                        PatchouliOpenScreenMessage::new
-                );
-
-            }
-
+        public static class S2C {
+          public static MessageType FTBQUESTS_OPEN_SCREEN;
         }
 
-    } // end static class Conditional
+      }
+
+      public static void register() {
+        MessageTypes.S2C.FTBQUESTS_OPEN_SCREEN = Networking.getNetworkManager().registerS2C(
+            "s2c_ftbquests_open_screen",
+            FtbQuestsOpenScreenMessage::new
+        );
+
+      }
+
+
+    } // end static class FTBQuests
+
+    public static class JEI {
+
+      public static class MessageTypes {
+
+        public static class S2C {
+          public static MessageType JEI_OPEN_SCREEN;
+        }
+
+      }
+
+      public static void register() {
+        MessageTypes.S2C.JEI_OPEN_SCREEN = Networking.getNetworkManager().registerS2C(
+            "s2c_jei_open_screen",
+            JeiOpenScreenMessage::new
+        );
+
+      }
+
+    } // end static class JEI
+
+    public static class Patchouli {
+
+      public static class MessageTypes {
+
+        public static class S2C {
+          public static MessageType PATCHOULI_OPEN_SCREEN;
+        }
+
+      }
+
+      public static void register() {
+        MessageTypes.S2C.PATCHOULI_OPEN_SCREEN = Networking.getNetworkManager().registerS2C(
+            "s2c_patchouli_open_screen",
+            PatchouliOpenScreenMessage::new
+        );
+
+      }
+
+    }
+
+  } // end static class Conditional
 
 }

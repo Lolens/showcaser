@@ -20,15 +20,12 @@
 
 package io.github.lolens.showcaser.handler.vanilla;
 
-import dev.architectury.platform.Platform;
-import dev.architectury.utils.Env;
-import io.github.lolens.showcaser.api.event.AdapterRegistrationEvent;
+import io.github.lolens.showcaser.api.ShowcaserAPI;
+import io.github.lolens.showcaser.api.adapter.ItemStackAdapter;
 import io.github.lolens.showcaser.api.handler.HandlerResult;
-import io.github.lolens.showcaser.api.resource.MessageVerification;
+import io.github.lolens.showcaser.api.message.MessageVerification;
 import io.github.lolens.showcaser.api.resource.ShareableResource;
 import io.github.lolens.showcaser.api.sharecontext.ShareContext;
-import io.github.lolens.showcaser.client.adapter.AdapterRegistry;
-import io.github.lolens.showcaser.client.adapter.impl.ItemStackAdapter;
 import io.github.lolens.showcaser.exception.ServerShareProcessingException;
 import io.github.lolens.showcaser.mixin.HandledScreenMixin;
 import net.minecraft.client.MinecraftClient;
@@ -41,69 +38,55 @@ import net.minecraft.text.MutableText;
 import net.minecraft.util.Identifier;
 
 import static io.github.lolens.showcaser.Showcaser.MOD_ID;
-import static io.github.lolens.showcaser.api.ShowcaserAPI.*;
-import static io.github.lolens.showcaser.util.HandlerUtils.getHandler;
-import static io.github.lolens.showcaser.util.HandlerUtils.isValidSlot;
+import static io.github.lolens.showcaser.util.HandlerUtils.isValidSlotIndex;
 
 public class FallbackHandler {
-    private static final Identifier ID = Identifier.of(MOD_ID, "fallback");
+  private static final Identifier ID = Identifier.of(MOD_ID, "fallback");
 
-    public static void register() {
-        registerServer();
+  public static void register() {
+    ShowcaserAPI.createShareHandlerBuilder(ID)
+        .forScreen(() -> HandledScreen.class)
+        .createContext(() -> (screen, contextConsumer) -> {
+          Slot slot = ((HandledScreenMixin) screen).showcaser$getFocusedSlot();
 
-        if (Platform.getEnvironment() == Env.CLIENT) {
-            registerClient();
-        }
-    }
+          if (slot == null || !slot.hasStack()) return HandlerResult.PASS;
 
-    private static void registerServer() {
-        getHandlerBuilderFactory().createServerBuilder(ID)
-                .forContainer(ScreenHandler.class)
-                .process((player, context) -> {
-                    ScreenHandler handler = getHandler(player);
-                    int slotIndex = context.getSlotIndex();
+          if (slot instanceof CraftingResultSlot) return HandlerResult.STOP;
 
-                    if (!isValidSlot(slotIndex, handler))
-                        throw new ServerShareProcessingException(context, player, ServerShareProcessingException.SLOT_NOT_VALID);
+          ShareContext shareContext = ShowcaserAPI.getContextFactory().create(
+                  ID,
+                  screen.getScreenHandler().syncId)
+              .with("slot", slot.id);
+          contextConsumer.accept(shareContext);
 
-                    ItemStack stack = handler.getSlot(slotIndex).getStack();
+          return HandlerResult.SUCCESS;
+        })
+        .forHandler(ScreenHandler.class)
+        .process((handler, player, context) -> {
+          if (!context.hasSlotIndex()) {
+            throw new ServerShareProcessingException(context, player, ServerShareProcessingException.INVALID_DATA);
+          }
+          int slotIndex = context.getSlotIndex();
+          if (!isValidSlotIndex(slotIndex, handler)) {
+            throw new ServerShareProcessingException(context, player, ServerShareProcessingException.SLOT_NOT_VALID);
+          }
 
-                    if (stack.isEmpty()) return null;
+          ItemStack stack = handler.getSlot(slotIndex).getStack();
 
-                    return getContextFactory().create(ID).with("stack", stack);
-                })
-                .register();
-    }
+          if (stack.isEmpty()) return null;
 
-    @SuppressWarnings("rawtypes")
-    private static void registerClient() {
-        getHandlerBuilderFactory().<HandledScreen>createClientBuilder(ID)
-                .forScreen(HandledScreen.class)
-                .createContext((screen, contextConsumer) -> {
-                    Slot slot = ((HandledScreenMixin) screen).showcaser$getFocusedSlot();
+          return ShowcaserAPI.getContextFactory().create(ID).with("stack", stack);
+        })
+        .display((player, context) -> {
+          ShareableResource resource = ShowcaserAPI.getAdapterRegistry().adapt(context);
 
-                    if (slot == null || !slot.hasStack()) return HandlerResult.PASS;
+          MutableText text = ShowcaserAPI.createChatMessageBuilder(player, resource, MessageVerification.VERIFIED)
+              .build();
 
-                    if (slot instanceof CraftingResultSlot) return HandlerResult.STOP;
+          MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(text);
+        })
+        .adapter(ItemStackAdapter.INSTANCE)
+        .register();
+  }
 
-                    ShareContext shareContext = getContextFactory().create(
-                                    ID,
-                                    screen.getScreenHandler().syncId)
-                            .with("slot", slot.id);
-                    contextConsumer.accept(shareContext);
-
-                    return HandlerResult.SUCCESS;
-                })
-                .display((player, context) -> {
-                    ShareableResource resource = AdapterRegistry.adapt(context);
-
-                    MutableText text = getMessageBuilderFactory().create(context, player, resource, MessageVerification.VERIFIED)
-                            .build();
-
-                    MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(text);
-                })
-                .register();
-
-        AdapterRegistrationEvent.EVENT.invoker().register(new ItemStackAdapter(ID));
-    }
 }

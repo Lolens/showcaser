@@ -28,168 +28,183 @@ import dev.architectury.platform.Platform;
 import dev.architectury.utils.Env;
 import dev.architectury.utils.GameInstance;
 import io.github.lolens.showcaser.Showcaser;
-import io.github.lolens.showcaser.api.event.client.ClientConfigLoadEvent;
-import io.github.lolens.showcaser.api.event.client.ClientConfigSyncEvent;
+import io.github.lolens.showcaser.client.event.config.ClientConfigLoadEvent;
+import io.github.lolens.showcaser.client.event.config.ClientConfigSyncEvent;
 import io.github.lolens.showcaser.network.message.s2c.ConfigSyncMessage;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 
-import java.io.BufferedReader;
-import java.io.BufferedWriter;
-import java.io.IOException;
+import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
 public class ConfigManager {
 
-    private static final Gson GSON = new GsonBuilder()
-            .setPrettyPrinting()
-            .create();
+  private static final Gson GSON = new GsonBuilder()
+      .setPrettyPrinting()
+      .create();
 
-    private static final Path CONFIG_FOLDER = Platform.getConfigFolder().resolve(Showcaser.MOD_ID);
+  private static final Path CONFIG_FOLDER = Platform.getConfigFolder().resolve(Showcaser.MOD_ID);
 
-    private static final Path SERVER_CONFIG = CONFIG_FOLDER.resolve(Showcaser.MOD_ID + "-server-config.json");
-    private static final Path CLIENT_CONFIG = CONFIG_FOLDER.resolve(Showcaser.MOD_ID + "-client-config.json");
-    private static final Path SERVER_PERSISTENT_STORAGE = CONFIG_FOLDER.resolve(Showcaser.MOD_ID + "-server-storage.json");
+  private static final Path SERVER_CONFIG = CONFIG_FOLDER.resolve(Showcaser.MOD_ID + "-server-config.json");
+  private static final Path CLIENT_CONFIG = CONFIG_FOLDER.resolve(Showcaser.MOD_ID + "-client-config.json");
+  private static final Path SERVER_PERSISTENT_STORAGE = CONFIG_FOLDER.resolve(Showcaser.MOD_ID + "-server-storage.json");
 
 
-    private static ShowcaserClientConfig clientConfig;
-    private static ShowcaserServerConfig clientServerSyncedValues;
+  private static ShowcaserClientConfig clientConfig;
+  private static ShowcaserServerConfig clientServerSyncedValues;
 
-    private static ShowcaserServerConfig serverConfig;
-    private static ShowcaserStorage storage;
+  private static ShowcaserServerConfig serverConfig;
+  private static ShowcaserStorage storage;
 
-    public static ShowcaserServerConfig getServerConfig() {
-        if (serverConfig == null) {
-            throw new IllegalStateException("Config not loaded");
+  public static ShowcaserServerConfig getServerConfig() {
+    if (serverConfig == null) {
+      throw new IllegalStateException("Config not loaded");
+    }
+    return serverConfig;
+  }
+
+  public static ShowcaserClientConfig getClientConfig() {
+    if (clientConfig == null) {
+      throw new IllegalStateException("Config not loaded");
+    }
+    return clientConfig;
+  }
+
+  public static ShowcaserServerConfig getSyncedConfig() {
+    if (clientServerSyncedValues == null) {
+      throw new IllegalStateException("Config not loaded");
+    }
+    return clientServerSyncedValues;
+  }
+
+  public static ShowcaserStorage getStorage() {
+    if (storage == null) {
+      throw new IllegalStateException("Config not loaded");
+    }
+    return storage;
+  }
+
+  private static <T> T load(Path path, Class<T> type, T defaultValue) {
+    try {
+      Files.createDirectories(path.getParent());
+
+      if (Files.notExists(path)) {
+        Showcaser.LOGGER.info("No config found. Creating new one!");
+        save(path, defaultValue);
+        return defaultValue;
+      }
+
+      try (BufferedReader reader = Files.newBufferedReader(path)) {
+        JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
+
+        int fileVersion = json.has("version") ? json.get("version").getAsInt() : 0;
+
+        if (fileVersion < getCurrentVersion(type)) {
+          Showcaser.LOGGER.info("Outdated config on path {}. Overwriting with default config", path);
+          moveOld(path);
+          save(path, defaultValue);
+          return defaultValue;
         }
-        return serverConfig;
+
+        T obj = GSON.fromJson(json, type);
+        return obj != null ? obj : defaultValue;
+      }
+
+    } catch (IOException e) {
+      Showcaser.LOGGER.error("Failed to load file. Path: {}", path, e);
+      return defaultValue;
     }
+  }
 
-    public static ShowcaserClientConfig getClientConfig() {
-        if (clientConfig == null) {
-            throw new IllegalStateException("Config not loaded");
-        }
-        return clientConfig;
+  // must be called after loading
+  private static <T> void save(Path path, T value) {
+    try {
+      Files.createDirectories(path.getParent());
+
+      try (BufferedWriter writer = Files.newBufferedWriter(path)) {
+        GSON.toJson(value, writer);
+      }
+
+    } catch (IOException e) {
+      Showcaser.LOGGER.error("Failed to save file. Path: {}", path, e);
     }
+  }
 
-    public static ShowcaserServerConfig getSyncedConfig() {
-        if (clientServerSyncedValues == null) {
-            throw new IllegalStateException("Config not loaded");
-        }
-        return clientServerSyncedValues;
+  private static int getCurrentVersion(Class<?> configClass) {
+    try {
+      return configClass.getField("CURRENT_VERSION").getInt(null);
+    } catch (NoSuchFieldException e) {
+      return 0;
+    } catch (IllegalAccessException e) {
+      Showcaser.LOGGER.error("IllegalAccessException while getting current config version", e);
+      return 0;
     }
+  }
 
-    public static ShowcaserStorage getStorage() {
-        if (storage == null) {
-            throw new IllegalStateException("Config not loaded");
-        }
-        return storage;
+  public static void saveStorage() {
+    save(SERVER_PERSISTENT_STORAGE, storage);
+  }
+
+  public static void saveServerConfig() {
+    save(SERVER_CONFIG, serverConfig);
+  }
+
+  public static void saveClientConfig() {
+    save(CLIENT_CONFIG, clientConfig);
+  }
+
+  @Environment(EnvType.CLIENT)
+  public static void applySyncMessage(ConfigSyncMessage configSyncMessage) {
+    if (Platform.getEnvironment() != Env.CLIENT)
+      throw new IllegalStateException("Sync config not on the client thread");
+    clientServerSyncedValues = new ShowcaserServerConfig(configSyncMessage);
+    ClientConfigSyncEvent.EVENT.invoker().onConfigSync(clientServerSyncedValues);
+  }
+
+  public static void syncServerConfigToPlayer(ServerPlayerEntity player) {
+    new ConfigSyncMessage(serverConfig).sendTo(player);
+  }
+
+  public static void syncServerConfigToAll() {
+    MinecraftServer server = GameInstance.getServer();
+
+    for (ServerPlayerEntity serverPlayerEntity : server.getPlayerManager().getPlayerList()) {
+      syncServerConfigToPlayer(serverPlayerEntity);
     }
+  }
 
-    private static <T> T load(Path path, Class<T> type, T defaultValue) {
-        try {
-            Files.createDirectories(path.getParent());
+  // client config is reloaded upon rejoining the world
+  @Environment(EnvType.CLIENT)
+  public static void loadClient() {
+    if (Platform.getEnvironment() != Env.CLIENT)
+      throw new IllegalStateException("Tried to load client-side configs on the server thread");
+    clientConfig = load(CLIENT_CONFIG, ShowcaserClientConfig.class, new ShowcaserClientConfig());
+    Showcaser.LOGGER.info("Loaded client config");
+    ClientConfigLoadEvent.EVENT.invoker().onLoad(clientConfig);
+  }
 
-            if (Files.notExists(path)) {
-                Showcaser.LOGGER.info("No config found. Creating new one!");
-                save(path, defaultValue);
-                return defaultValue;
-            }
+  // server config updates on /showcaser reload command or restarting the server
+  public static void loadServer() {
+    serverConfig = load(SERVER_CONFIG, ShowcaserServerConfig.class, new ShowcaserServerConfig());
+    storage = load(SERVER_PERSISTENT_STORAGE, ShowcaserStorage.class, new ShowcaserStorage());
+    Showcaser.LOGGER.info("Loaded common config and storage");
 
-            try (BufferedReader reader = Files.newBufferedReader(path)) {
-                JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
+    syncServerConfigToAll();
+  }
 
-                int fileVersion = json.has("version") ? json.get("version").getAsInt() : 0;
-
-                if (fileVersion < getCurrentVersion(type)) {
-                    Showcaser.LOGGER.info("Outdated config on path {}. Overwriting with default config", path);
-                    save(path, defaultValue);
-                    return defaultValue;
-                }
-
-                T obj = GSON.fromJson(json, type);
-                return obj != null ? obj : defaultValue;
-            }
-
-        } catch (IOException e) {
-            Showcaser.LOGGER.error("Failed to load file. Path: {}", path, e);
-            return defaultValue;
-        }
+  public static void moveOld(Path filePath) {
+    Path newFilePath = filePath.resolveSibling(filePath + ".old");
+    try {
+      Files.move(filePath, newFilePath);
+    } catch (IOException e) {
+      Showcaser.LOGGER.error("Error while backing up old config: {}", e.getMessage(), e);
+      return;
     }
+    Showcaser.LOGGER.info("Successfully made a backup of your old data. Path: {}", newFilePath);
 
-    // must be called after loading
-    private static <T> void save(Path path, T value) {
-        try {
-            Files.createDirectories(path.getParent());
-
-            try (BufferedWriter writer = Files.newBufferedWriter(path)) {
-                GSON.toJson(value, writer);
-            }
-
-        } catch (IOException e) {
-            Showcaser.LOGGER.error("Failed to save file. Path: {}", path, e);
-        }
-    }
-
-    private static int getCurrentVersion(Class<?> configClass) {
-        try {
-            return configClass.getField("CURRENT_VERSION").getInt(null);
-        } catch (NoSuchFieldException e) {
-            return 0;
-        } catch (IllegalAccessException e) {
-            Showcaser.LOGGER.error("IllegalAccessException while getting current config version", e);
-            return 0;
-        }
-    }
-
-    public static void saveStorage() {
-        save(SERVER_PERSISTENT_STORAGE, storage);
-    }
-    public static void saveServerConfig() {
-        save(SERVER_CONFIG, serverConfig);
-    }
-    public static void saveClientConfig() {
-        save(CLIENT_CONFIG, clientConfig);
-    }
-
-    @Environment(EnvType.CLIENT)
-    public static void applySyncMessage(ConfigSyncMessage configSyncMessage) {
-        if (Platform.getEnvironment() != Env.CLIENT) throw new IllegalStateException("Sync config not on the client thread");
-        clientServerSyncedValues = new ShowcaserServerConfig(configSyncMessage);
-        ClientConfigSyncEvent.EVENT.invoker().onConfigSync(clientServerSyncedValues);
-    }
-
-    public static void syncServerConfigToPlayer(ServerPlayerEntity player) {
-        new ConfigSyncMessage(serverConfig).sendTo(player);
-    }
-
-    public static void syncServerConfigToAll() {
-        MinecraftServer server = GameInstance.getServer();
-
-        for (ServerPlayerEntity serverPlayerEntity : server.getPlayerManager().getPlayerList()) {
-            syncServerConfigToPlayer(serverPlayerEntity);
-        }
-    }
-
-    // client config is reloaded upon rejoining the world
-    @Environment(EnvType.CLIENT)
-    public static void loadClient() {
-        if (Platform.getEnvironment() != Env.CLIENT) throw new IllegalStateException("Load client configs called not on the server thread");
-        clientConfig = load(CLIENT_CONFIG, ShowcaserClientConfig.class, new ShowcaserClientConfig());
-        Showcaser.LOGGER.info("Loaded client config");
-        ClientConfigLoadEvent.EVENT.invoker().onLoad(clientConfig);
-    }
-
-    // server config updates on /showcaser reload command or restarting the server
-    public static void loadServer() {
-        serverConfig = load(SERVER_CONFIG, ShowcaserServerConfig.class, new ShowcaserServerConfig());
-        storage = load(SERVER_PERSISTENT_STORAGE, ShowcaserStorage.class, new ShowcaserStorage());
-        Showcaser.LOGGER.info("Loaded common config and storage");
-
-        syncServerConfigToAll();
-    }
+  }
 
 }

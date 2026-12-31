@@ -22,39 +22,42 @@ package io.github.lolens.showcaser.handler;
 
 import dev.architectury.platform.Platform;
 import dev.architectury.utils.Env;
+import io.github.lolens.showcaser.api.ShowcaserAPI;
 import io.github.lolens.showcaser.handler.conditional.*;
 import io.github.lolens.showcaser.handler.vanilla.CreativeInventoryHandler;
 import io.github.lolens.showcaser.handler.vanilla.FallbackHandler;
 import io.github.lolens.showcaser.handler.vanilla.PlayerInventoryHandler;
-import io.github.lolens.showcaser.client.ClientHandlerCache;
 import io.github.lolens.showcaser.util.PlatformUtils;
 import net.minecraft.client.gui.screen.ingame.AnvilScreen;
 
 public class Handlers {
 
 
-    public static void registerAll() {
+  /**
+   * Handlers must be registered after {@link ShowcaserAPI} is initialized
+   */
+  public static void registerAll() {
 
-        registerVanilla();
+    registerVanilla();
 
-        if (PlatformUtils.isAE2Loaded()) Ae2Handler.register();
-        if (PlatformUtils.isREILoaded()) ReiHandler.register();
-        if (PlatformUtils.isEMILoaded()) EmiHandler.register();
-        if (PlatformUtils.isFTBQuestsLoaded()) FtbQuestsHandler.register();
-        if (PlatformUtils.isJEILoaded()) JeiHandler.register();
-        if (PlatformUtils.isPatchouliLoaded()) PatchouliHandler.register();
+    if (PlatformUtils.isAE2Loaded()) Ae2Handler.register();
+    if (PlatformUtils.isREILoaded()) ReiHandler.register();
+    if (PlatformUtils.isEMILoaded()) EmiHandler.register();
+    if (PlatformUtils.isFTBQuestsLoaded()) FtbQuestsHandler.register();
+    if (PlatformUtils.isJEILoaded()) JeiHandler.register();
+    if (PlatformUtils.isPatchouliLoaded()) PatchouliHandler.register();
 
-        if (Platform.getEnvironment() == Env.CLIENT) {
-            // prevents sharing constantly renamed output slot item
-            ClientHandlerCache.blacklistExact(AnvilScreen.class);
-        }
-
+    if (Platform.getEnvironment() == Env.CLIENT) {
+      // prevents sharing constantly renamed output slot item
+      ShowcaserAPI.getExclusionRegistry().blacklistWithInheritors(AnvilScreen.class);
     }
 
-    public static void registerVanilla() {
-        FallbackHandler.register();
-        PlayerInventoryHandler.register();
-        CreativeInventoryHandler.register();
-    }
+  }
+
+  private static void registerVanilla() {
+    FallbackHandler.register();
+    PlayerInventoryHandler.register();
+    CreativeInventoryHandler.register();
+  }
 
 }

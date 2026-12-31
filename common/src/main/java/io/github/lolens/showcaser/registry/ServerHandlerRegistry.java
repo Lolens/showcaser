@@ -21,40 +21,35 @@
 package io.github.lolens.showcaser.registry;
 
 import io.github.lolens.showcaser.Showcaser;
-import io.github.lolens.showcaser.api.handler.ServerShareHandler;
-import io.github.lolens.showcaser.client.ClientHandlerCache;
+import io.github.lolens.showcaser.core.handler.HandlerRegistrar;
+import io.github.lolens.showcaser.core.handler.ServerShareHandler;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 
 public final class ServerHandlerRegistry {
 
-    private static final Map<Identifier, ServerShareHandler<? extends ScreenHandler>> SERVER_HANDLERS = new HashMap<>();
+  private static final Map<Identifier, ServerShareHandler<? extends ScreenHandler>> SERVER_HANDLERS = new ConcurrentHashMap<>();
 
+  public static boolean addServerHandler(@NotNull ServerShareHandler<? extends ScreenHandler> handler) {
+    Objects.requireNonNull(handler);
 
-    static boolean addServerHandler(@NotNull ServerShareHandler<? extends ScreenHandler> handler) {
-        Objects.requireNonNull(handler);
-        if (SERVER_HANDLERS.containsKey(handler.getIdentifier())) {
-            Showcaser.LOGGER.warn("Tried registering ServerHandler with ID which is already registered: {}. It was omitted", handler.getIdentifier());
-            return false;
-        }
-
-        SERVER_HANDLERS.put(handler.getIdentifier(), handler);
-        ClientHandlerCache.invalidate();
-        return true;
+    if (SERVER_HANDLERS.putIfAbsent(handler.getIdentifier(), handler) != null) {
+      Showcaser.LOGGER.warn("Tried registering ServerHandler with ID which is already registered: {}. It was omitted", handler.getIdentifier());
+      return false;
     }
 
-    public static Collection<ServerShareHandler<? extends ScreenHandler>> getServerHandlers() {
-        return Collections.unmodifiableCollection(SERVER_HANDLERS.values());
-    }
+    return true;
+  }
 
-    @Nullable
-    public static ServerShareHandler<? extends ScreenHandler> getServerHandler(Identifier id) {
-        return SERVER_HANDLERS.get(id);
-    }
+  @Nullable
+  public static ServerShareHandler<? extends ScreenHandler> getServerHandler(Identifier id) {
+    return SERVER_HANDLERS.get(id);
+  }
 
 }

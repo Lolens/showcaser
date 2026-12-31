@@ -33,32 +33,32 @@ import net.minecraft.network.PacketByteBuf;
 
 public class ShareMessage extends BaseC2SMessage {
 
-    private final ShareContext shareContext;
+  private final ShareContext shareContext;
 
-    public ShareMessage(ShareContext shareContext) {
-        this.shareContext = shareContext;
+  public ShareMessage(ShareContext shareContext) {
+    this.shareContext = shareContext;
 
-        Showcaser.LOGGER.debug("new C2S ShareMessage: {}", shareContext);
-    }
+    Showcaser.LOGGER.debug("new C2S ShareMessage: {}", shareContext);
+  }
 
-    public ShareMessage(PacketByteBuf buf) { // deserializer
-        shareContext = ShareContextImpl.deserialize(buf);
-    }
+  public ShareMessage(PacketByteBuf buf) { // deserializer
+    shareContext = ShareContextImpl.deserialize(buf);
+  }
 
-    @Override
-    public MessageType getType() {
-        return Networking.MessageTypes.C2S.SHARE_RESOURCE;
-    }
+  @Override
+  public MessageType getType() {
+    return Networking.MessageTypes.C2S.SHARE_RESOURCE;
+  }
 
-    @Override
-    public void write(PacketByteBuf buf) { // serializer
-        ((ShareContextImpl) shareContext).serialize(buf);
-    }
+  @Override
+  public void write(PacketByteBuf buf) { // serializer
+    ((ShareContextImpl) shareContext).serialize(buf);
+  }
 
-    @Override
-    public void handle(NetworkManager.PacketContext context) {
-        Showcaser.LOGGER.debug("Server received ShareMessage: {}", shareContext);
+  @Override
+  public void handle(NetworkManager.PacketContext context) {
+    Showcaser.LOGGER.debug("Server received ShareMessage: {}", shareContext);
 
-        ServerShareDispatcher.dispatch(this.shareContext, context.getPlayer());
-    }
+    ServerShareDispatcher.dispatch(this.shareContext, context.getPlayer());
+  }
 }

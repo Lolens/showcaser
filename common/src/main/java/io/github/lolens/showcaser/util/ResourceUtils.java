@@ -20,7 +20,7 @@
 
 package io.github.lolens.showcaser.util;
 
-import io.github.lolens.showcaser.api.resource.MessageVerification;
+import io.github.lolens.showcaser.api.message.MessageVerification;
 import io.github.lolens.showcaser.api.resource.ShareableResource;
 import io.github.lolens.showcaser.config.ConfigManager;
 import net.minecraft.item.ItemStack;
@@ -31,87 +31,97 @@ import net.minecraft.util.Formatting;
 
 public class ResourceUtils {
 
-    private ResourceUtils() {
+  private ResourceUtils() {
 
+  }
+
+  public static final String VERIFIED_KEY = "showcaser_verified";
+
+  public static final Text UNVERIFIED_MESSAGE =
+      Text.translatable("showcaser.chat.share_message.tooltip.unverified")
+          .formatted(Formatting.RED, Formatting.BOLD);
+
+  public static final Text VERIFIED_MESSAGE =
+      Text.translatable("showcaser.chat.share_message.tooltip.verified")
+          .formatted(Formatting.GREEN, Formatting.BOLD);
+
+  // PUA getting rendered in ModernUI so ZWNJ is used as marker
+  public static final char MARKER = '\u200C'; // Zero-width non-joiner (‌)   // old: '\uE670';
+
+  // as TextRendererDrawer is not used in MUI pipeline we need to change position
+  // at which next character is rendered. This is done by using HSP cuz it is
+  // invisible in Vanilla MC and MUI text renderer
+  public static final char INVISIBLE_CHAR = '\u200A'; // hair space ( )
+  public static final String INV_CHAR_STR = String.valueOf(INVISIBLE_CHAR);
+  public static final char SPACE = ' ';
+  public static final String SPACE_STR = " ";
+
+  /**
+   * Appends specific marker to stack nbt to display it as verified
+   *
+   * @param stack    to be marked as verified
+   * @param verified verification type
+   * @return verified copy of the stack
+   */
+  public static ItemStack markStackVerified(ItemStack stack, MessageVerification verified) {
+    ItemStack copy = stack.copy();
+
+    if (ConfigManager.getSyncedConfig().hideVerifiedTooltipLine) return copy;
+
+    switch (verified) {
+      case VERIFIED -> copy.getOrCreateNbt().putBoolean(VERIFIED_KEY, true);
+      case UNVERIFIED -> copy.getOrCreateNbt().putBoolean(VERIFIED_KEY, false);
     }
 
-    public static final String VERIFIED_KEY = "showcaser_verified";
+    return copy;
+  }
 
-    public static final Text UNVERIFIED_MESSAGE =
-            Text.translatable("showcaser.chat.share_message.tooltip.unverified")
-                    .formatted(Formatting.RED, Formatting.BOLD);
 
-    public static final Text VERIFIED_MESSAGE =
-            Text.translatable("showcaser.chat.share_message.tooltip.verified")
-                    .formatted(Formatting.GREEN, Formatting.BOLD);
+  /**
+   * Appends verified message text to item's tooltip
+   * @return tooltip's text with appended message
+   */
+  public static Text markTooltip(ShareableResource resource, MessageVerification verification) {
+    Text tooltip = Texts.join(
+        resource.getTooltip(),
+        Text.literal("\n")
+    );
+    return markTooltip(tooltip, verification);
+  }
 
-    // PUA getting rendered in ModernUI so ZWNJ is used as marker
-    public static final char MARKER = '\u200C'; // Zero-width non-joiner (‌)   // old: '\uE670';
 
-    // as TextRendererDrawer is not used in MUI pipeline we need to change position
-    // at which next character is rendered. This is done by using HSP cuz it is
-    // invisible in Vanilla MC and MUI text renderer
-    public static final char INVISIBLE_CHAR = '\u200A'; // hair space ( )
-    public static final String INV_CHAR_STR = String.valueOf(INVISIBLE_CHAR);
-    public static final char SPACE = ' ';
-    public static final String SPACE_STR = " ";
+  /**
+   * Appends verified message text to item's tooltip
+   * @return tooltip's text with appended message
+   */
+  public static Text markTooltip(Text tooltip, MessageVerification verified) {
+    if (ConfigManager.getSyncedConfig().hideVerifiedTooltipLine) return tooltip;
 
-    /**
-     * Appends specific marker to stack nbt to display it as verified
-     * @param stack to be marked as verified
-     * @param verified verification type
-     * @return verified copy of the stack
-     */
-    public static ItemStack markStackVerified(ItemStack stack, MessageVerification verified) {
-        ItemStack copy = stack.copy();
-
-        if (ConfigManager.getSyncedConfig().hideVerifiedTooltipLine) return copy;
-
-        switch (verified) {
-            case VERIFIED -> copy.getOrCreateNbt().putBoolean(VERIFIED_KEY, true);
-            case UNVERIFIED -> copy.getOrCreateNbt().putBoolean(VERIFIED_KEY, false);
-        }
-
-        return copy;
+    if (verified == MessageVerification.VERIFIED) {
+      return markAsVerified(tooltip);
     }
-
-
-    public static Text markTooltip(ShareableResource resource, MessageVerification verification) {
-        Text tooltip = Texts.join(
-                resource.getTooltip(),
-                Text.literal("\n")
-        );
-        return markTooltip(tooltip, verification);
+    if (verified == MessageVerification.UNVERIFIED) {
+      return markAsUnverified(tooltip);
     }
-
-    public static Text markTooltip(Text tooltip, MessageVerification verified) {
-        if (ConfigManager.getSyncedConfig().hideVerifiedTooltipLine) return tooltip;
-
-        if (verified == MessageVerification.VERIFIED) {
-            return markAsVerified(tooltip);
-        }
-        if (verified == MessageVerification.UNVERIFIED) {
-            return markAsUnverified(tooltip);
-        }
-        return tooltip;
-    }
+    return tooltip;
+  }
 
 
-    public static Text markAsVerified(Text text) {
-        MutableText mutable = text.copy();
-        mutable.append("\n");
-        // can cause verified message indentation desync on client upon reload but who cares
-        if (ConfigManager.getClientConfig().addEmptySpaceBeforeVerifiedText) mutable.append("\n");
-        mutable.append(VERIFIED_MESSAGE);
-        return mutable;
-    }
+  public static Text markAsVerified(Text text) {
+    MutableText mutable = text.copy();
+    mutable.append("\n");
+    // can cause verified message indentation desync on client upon reload but who cares
+    if (ConfigManager.getClientConfig().addEmptySpaceBeforeVerifiedText) mutable.append("\n");
+    mutable.append(VERIFIED_MESSAGE);
+    return mutable;
+  }
 
-    public static Text markAsUnverified(Text text) {
-        MutableText mutable = text.copy();
-        mutable.append("\n");
-        if (ConfigManager.getClientConfig().addEmptySpaceBeforeVerifiedText) mutable.append("\n");
-        mutable.append(UNVERIFIED_MESSAGE);
-        return mutable;
-    }
+  public static Text markAsUnverified(Text text) {
+    MutableText mutable = text.copy();
+    mutable.append("\n");
+    if (ConfigManager.getClientConfig().addEmptySpaceBeforeVerifiedText) mutable.append("\n");
+    mutable.append(UNVERIFIED_MESSAGE);
+    return mutable;
+  }
 
 }

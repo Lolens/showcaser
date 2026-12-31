@@ -43,57 +43,57 @@ import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
 
 public class JeiOpenScreenMessage extends BaseS2CMessage {
-    private final Identifier target;
-    private final TargetType type;
+  private final Identifier target;
+  private final TargetType type;
 
-    public enum TargetType {
-        ITEM,
-        FLUID
+  public enum TargetType {
+    ITEM,
+    FLUID
+  }
+
+  public JeiOpenScreenMessage(Identifier resourceId, TargetType type) {
+    this.type = type;
+    this.target = resourceId;
+  }
+
+  public JeiOpenScreenMessage(PacketByteBuf buf) {
+    this.type = buf.readEnumConstant(TargetType.class);
+    this.target = buf.readIdentifier();
+  }
+
+  @Override
+  public MessageType getType() {
+    return FabricNetworking.Conditional.JEI.MessageTypes.S2C.JEI_OPEN_SCREEN;
+  }
+
+  @Override
+  public void write(PacketByteBuf buf) {
+    buf.writeEnumConstant(type);
+    buf.writeIdentifier(target);
+  }
+
+  @Override
+  public void handle(NetworkManager.PacketContext context) {
+    switch (type) {
+      case ITEM -> {
+        Item item = Registries.ITEM.get(target);
+        IFocus<ItemStack> focus = Internal.getJeiRuntime().getJeiHelpers().getFocusFactory().createFocus(
+            RecipeIngredientRole.OUTPUT,
+            VanillaTypes.ITEM_STACK,
+            item.getDefaultStack()
+        );
+        Internal.getJeiRuntime().getRecipesGui().show(focus);
+      }
+      case FLUID -> {
+        Fluid fluid = Registries.FLUID.get(target);
+        IFocus<IJeiFluidIngredient> focus = Internal.getJeiRuntime().getJeiHelpers().getFocusFactory().createFocus(
+            RecipeIngredientRole.OUTPUT,
+            FabricTypes.FLUID_STACK,
+            new JeiFluidIngredient(fluid, 1000)
+        );
+        Internal.getJeiRuntime().getRecipesGui().show(focus);
+      }
     }
 
-    public JeiOpenScreenMessage(Identifier resourceId, TargetType type) {
-        this.type = type;
-        this.target = resourceId;
-    }
-
-    public JeiOpenScreenMessage(PacketByteBuf buf) {
-        this.type = buf.readEnumConstant(TargetType.class);
-        this.target = buf.readIdentifier();
-    }
-
-    @Override
-    public MessageType getType() {
-        return FabricNetworking.Conditional.JEI.MessageTypes.S2C.JEI_OPEN_SCREEN;
-    }
-
-    @Override
-    public void write(PacketByteBuf buf) {
-        buf.writeEnumConstant(type);
-        buf.writeIdentifier(target);
-    }
-
-    @Override
-    public void handle(NetworkManager.PacketContext context) {
-        switch (type) {
-            case ITEM -> {
-                Item item = Registries.ITEM.get(target);
-                IFocus<ItemStack> focus = Internal.getJeiRuntime().getJeiHelpers().getFocusFactory().createFocus(
-                        RecipeIngredientRole.OUTPUT,
-                        VanillaTypes.ITEM_STACK,
-                        item.getDefaultStack()
-                );
-                Internal.getJeiRuntime().getRecipesGui().show(focus);
-            }
-            case FLUID -> {
-                Fluid fluid = Registries.FLUID.get(target);
-                IFocus<IJeiFluidIngredient> focus = Internal.getJeiRuntime().getJeiHelpers().getFocusFactory().createFocus(
-                        RecipeIngredientRole.OUTPUT,
-                        FabricTypes.FLUID_STACK,
-                        new JeiFluidIngredient(fluid, 1000)
-                );
-                Internal.getJeiRuntime().getRecipesGui().show(focus);
-            }
-        }
-
-    }
+  }
 }

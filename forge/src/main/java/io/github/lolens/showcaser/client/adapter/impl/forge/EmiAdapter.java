@@ -26,37 +26,35 @@ import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.FluidEmiStack;
 import dev.emi.emi.api.stack.ItemEmiStack;
 import dev.emi.emi.api.stack.serializer.EmiIngredientSerializer;
-import io.github.lolens.showcaser.api.adapter.BaseShareContextAdapter;
-import io.github.lolens.showcaser.api.resource.EmptyResource;
-import io.github.lolens.showcaser.api.resource.ShareableFluidStack;
-import io.github.lolens.showcaser.api.resource.ShareableItemStack;
+import io.github.lolens.showcaser.api.adapter.ShareContextAdapter;
+import io.github.lolens.showcaser.api.resource.impl.ShareableFluidStack;
+import io.github.lolens.showcaser.api.resource.impl.ShareableItemStack;
 import io.github.lolens.showcaser.api.resource.ShareableResource;
 import io.github.lolens.showcaser.api.sharecontext.ShareContext;
 import net.minecraft.fluid.Fluid;
-import net.minecraft.util.Identifier;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.Optional;
 
-public class EmiAdapter extends BaseShareContextAdapter {
+public class EmiAdapter implements ShareContextAdapter {
 
-    public EmiAdapter(Identifier identifier) {
-        super(identifier);
+  public static final EmiAdapter INSTANCE = new EmiAdapter();
+  @SuppressWarnings("UnstableApiUsage")
+  @Override
+  public @NotNull Optional<ShareableResource> adapt(@NotNull ShareContext context) {
+    if (!context.hasJsonElement()) return Optional.empty();
+
+    JsonElement json = context.getJsonElement();
+    EmiIngredient ingredient = EmiIngredientSerializer.getDeserialized(json);
+
+    if (ingredient instanceof ItemEmiStack emiStack) {
+      return Optional.of(new ShareableItemStack(emiStack.getItemStack()));
+    }
+    if (ingredient instanceof FluidEmiStack emiStack) {
+      FluidStack fluidStackArch = FluidStack.create((Fluid) emiStack.getKey(), 1000);
+      return Optional.of(new ShareableFluidStack(fluidStackArch));
     }
 
-    @SuppressWarnings("UnstableApiUsage")
-    @Override
-    public Optional<ShareableResource> adapt(ShareContext context) {
-        JsonElement json = context.getJsonElement();
-        EmiIngredient ingredient = EmiIngredientSerializer.getDeserialized(json);
-
-        if (ingredient instanceof ItemEmiStack emiStack) {
-            return Optional.of(new ShareableItemStack(emiStack.getItemStack()));
-        }
-        if (ingredient instanceof FluidEmiStack emiStack) {
-            FluidStack fluidStackArch = FluidStack.create((Fluid) emiStack.getKey(), 1000);
-            return Optional.of(new ShareableFluidStack(fluidStackArch));
-        }
-
-        return Optional.empty();
-    }
+    return Optional.empty();
+  }
 }

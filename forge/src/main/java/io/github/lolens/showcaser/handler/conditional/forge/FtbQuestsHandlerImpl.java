@@ -20,15 +20,14 @@
 
 package io.github.lolens.showcaser.handler.conditional.forge;
 
-import dev.architectury.platform.Platform;
-import dev.architectury.utils.Env;
 import dev.ftb.mods.ftblibrary.ui.ScreenWrapper;
 import dev.ftb.mods.ftbquests.client.ClientQuestFile;
 import dev.ftb.mods.ftbquests.client.gui.quests.QuestScreen;
 import dev.ftb.mods.ftbquests.quest.Quest;
+import io.github.lolens.showcaser.api.ShowcaserAPI;
 import io.github.lolens.showcaser.api.handler.HandlerResult;
-import io.github.lolens.showcaser.api.resource.EmptyResource;
-import io.github.lolens.showcaser.api.resource.MessageVerification;
+import io.github.lolens.showcaser.api.resource.impl.EmptyResource;
+import io.github.lolens.showcaser.api.message.MessageVerification;
 import io.github.lolens.showcaser.forge.command.ForgeServerCommands;
 import io.github.lolens.showcaser.forge.network.ForgeNetworking;
 import net.minecraft.client.MinecraftClient;
@@ -37,71 +36,53 @@ import net.minecraft.text.MutableText;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 
-import java.util.Optional;
-
 import static io.github.lolens.showcaser.Showcaser.MOD_ID;
-import static io.github.lolens.showcaser.api.ShowcaserAPI.*;
 
 public class FtbQuestsHandlerImpl {
-    private static final Identifier ID = Identifier.of(MOD_ID, "ftbquests");
+  private static final Identifier ID = Identifier.of(MOD_ID, "ftbquests");
 
-    public static void register() {
-        ForgeServerCommands.Conditional.FTBQuests.register();
-        ForgeNetworking.Conditional.FTBQuests.register();
+  public static void register() {
+    ForgeServerCommands.Conditional.FTBQuests.register();
+    ForgeNetworking.Conditional.FTBQuests.register();
 
-        registerServer();
+    ShowcaserAPI.createShareHandlerBuilder(ID)
+        .forScreen(() -> ScreenWrapper.class) // workaround to handle ftblib screens
+        .createContext(() -> (screen, contextConsumer) -> {
+          if (screen.getGui() instanceof QuestScreen questScreen) {
 
-        if (Platform.getEnvironment() == Env.CLIENT) {
-            registerClient();
-        }
-    }
+            // true if quest book is opened and no quest selected
+            if (questScreen.getViewedQuest() == null) return HandlerResult.STOP;
 
-    private static void registerServer() {
-        getHandlerBuilderFactory().createServerBuilder(ID)
-                .forContainer(null)
-                .process((player, context) -> {
-                    return context;
-                })
-                .register();
-    }
+            long questId = questScreen.getViewedQuest().getId();
 
-    private static void registerClient() {
-        getHandlerBuilderFactory().<ScreenWrapper>createClientBuilder(ID)
-                .forScreen(ScreenWrapper.class) // workaround to handle ftblib screens
-                .createContext((screen, contextConsumer) -> {
-                    if (screen.getGui() instanceof QuestScreen questScreen) {
+            contextConsumer.accept(
+                ShowcaserAPI.getContextFactory().create(ID)
+                .with("questId", questId)
+            );
 
-                        // true if quest book is opened and no quest selected
-                        if (questScreen.getViewedQuest() == null) return HandlerResult.STOP;
+            return HandlerResult.SUCCESS;
+          }
 
-                        long questId = questScreen.getViewedQuest().getId();
+          return HandlerResult.PASS;
+        })
+        .display((player, context) -> {
+          long questId = context.getLong("questId");
+          Quest quest = ClientQuestFile.INSTANCE.getQuest(questId);
+          if (quest == null) return;
 
-                        contextConsumer.accept(getContextFactory().create(ID)
-                                .with("questId", questId)
-                        );
+          String clickEventString = String.format("/showcaser ftbquests open %s", questId);
 
-                        return HandlerResult.SUCCESS;
-                    }
+          MutableText text = ShowcaserAPI.createChatMessageBuilder(player, new EmptyResource(), MessageVerification.NONE)
+              .withWidth(0)
+              .withForcedDisplayName(quest.getTitle())
+              .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, clickEventString))
+              .withFormatting(Formatting.UNDERLINE)
+              .withTranslationKey("showcaser.chat.share_message.quest")
+              .build();
 
-                    return HandlerResult.PASS;
-                })
-                .display((player, context) -> {
-                    long questId = context.getLong("questId");
-                    Quest quest = ClientQuestFile.INSTANCE.getQuest(questId);
-                    if (quest == null) return;
+          MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(text);
+        })
+        .register();
+  }
 
-                    String clickEventString = String.format("/showcaser ftbquests open %s", questId);
-
-                    MutableText text = getMessageBuilderFactory().create(context, player, new EmptyResource(), MessageVerification.NONE)
-                            .withWidth(0)
-                            .withForcedDisplayName(quest.getTitle())
-                            .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, clickEventString))
-                            .withFormatting(Formatting.UNDERLINE)
-                            .withTranslationKey("showcaser.chat.share_message.quest")
-                            .build();
-
-                    MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(text);
-                })
-                .register();
-    }
 }

@@ -21,42 +21,66 @@
 package io.github.lolens.showcaser.config;
 
 import io.github.lolens.showcaser.network.message.s2c.ConfigSyncMessage;
-import jdk.jfr.Description;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public class ShowcaserServerConfig {
 
-    ShowcaserServerConfig(ConfigSyncMessage message) {
-        this.chatSharingCooldown = message.getSharingCooldown();
-        this.hideVerifiedTooltipLine = message.isShouldHideVerificationMessage();
-        this.blacklistedClassesExact = message.getBlacklistExact();
-        this.blacklistedClassesWithInheritors = message.getBlacklistWithInheritors();
-    }
+  ShowcaserServerConfig(ConfigSyncMessage message) {
+    this.chatSharingCooldown = message.getSharingCooldown();
+    this.hideVerifiedTooltipLine = message.isShouldHideVerificationMessage();
+    this.blacklistedClassesExact = message.getBlacklistExact();
+    this.blacklistedClassesWithInheritors = message.getBlacklistWithInheritors();
+    this.whitelistedClassesExact = message.getWhitelistExact();
+    this.whitelistedClassesWithInheritors = message.getWhitelistWithInheritors();
+  }
 
-    ShowcaserServerConfig() {
+  ShowcaserServerConfig() {
 
-    }
+  }
 
-    public static final int CURRENT_VERSION = 1;
+  public static final int CURRENT_VERSION = 2;
 
-    public int version = CURRENT_VERSION;
+  public int version = CURRENT_VERSION;
 
-    @Description("Item sharing cooldown")
-    public int chatSharingCooldown = 20;
+  /**
+   * Item sharing cooldown
+   */
+  public int chatSharingCooldown = 20;
 
-    @Description(
-            "Appends 'verified'/'unverified' message to the tooltip of item shared in chat" +
-            "Some mods can reuse the logic that parent handled (by Showcaser) screen has, while changing it," +
-            "so that message may not always be true"
-    )
-    public boolean hideVerifiedTooltipLine = false;
+  /**
+   * Appends 'verified'/'unverified' message to the tooltip of item shared in chat
+   * <br><br>
+   * Some mods can reuse the logic that parent handled (by Showcaser) screen has, while changing it
+   * so that message may not always be true.
+   */
+  public boolean hideVerifiedTooltipLine = false;
 
-    @Description("Disables context creation on specified screen")
-    public List<String> blacklistedClassesExact = new ArrayList<>();
+  /**
+   * Disables context creation on specified screen
+   * @see io.github.lolens.showcaser.client.ClientHandlerCache
+   */
+  public List<String> blacklistedClassesExact = new ArrayList<>();
 
-    @Description("Disables context creation on specified screen and it's inheritors")
-    public List<String> blacklistedClassesWithInheritors = new ArrayList<>();
+  /**
+   * Disables context creation on specified screen and it's inheritors
+   * @see io.github.lolens.showcaser.client.ClientHandlerCache
+   */
+  public List<String> blacklistedClassesWithInheritors = new ArrayList<>();
+
+
+  /**
+   * Enables context creation on specified screen.
+   * @see io.github.lolens.showcaser.client.ClientHandlerCache
+   */
+  public List<String> whitelistedClassesExact = new ArrayList<>();
+
+  /**
+   * Enables context creation on specified screen and it's inheritors.
+   * @see io.github.lolens.showcaser.client.ClientHandlerCache
+   */
+  public List<String> whitelistedClassesWithInheritors = new ArrayList<>();
+
 
 }

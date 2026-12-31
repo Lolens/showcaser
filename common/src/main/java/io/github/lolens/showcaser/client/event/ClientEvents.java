@@ -21,62 +21,62 @@
 package io.github.lolens.showcaser.client.event;
 
 import dev.architectury.event.EventResult;
-import dev.architectury.event.events.client.ClientLifecycleEvent;
 import dev.architectury.event.events.client.ClientPlayerEvent;
-import dev.architectury.event.events.client.ClientRawInputEvent;
 import dev.architectury.event.events.client.ClientScreenInputEvent;
-import io.github.lolens.showcaser.api.event.AdapterRegistrationEvent;
-import io.github.lolens.showcaser.api.event.client.ClientConfigLoadEvent;
-import io.github.lolens.showcaser.api.event.client.ClientConfigSyncEvent;
-import io.github.lolens.showcaser.client.adapter.AdapterRegistry;
+import io.github.lolens.showcaser.client.event.config.ClientConfigSyncEvent;
+import io.github.lolens.showcaser.client.ClientHandlerCache;
 import io.github.lolens.showcaser.client.ClientShareDispatcher;
 import io.github.lolens.showcaser.config.ConfigManager;
-import io.github.lolens.showcaser.client.ClientHandlerCache;
 import net.minecraft.client.gui.screen.Screen;
 
 import static io.github.lolens.showcaser.client.KeyMappings.SHARE_ITEM_IN_CHAT;
 
 public class ClientEvents {
 
-    public static void register() {
+  public static void register() {
 
-        // share on key press
-        ClientScreenInputEvent.KEY_PRESSED_PRE.register((client, screen, keyCode, scanCode, modifiers) -> {
-            if (client.player == null) return EventResult.pass(); // do not dispatch when not in the world
-            if (keyCode == SHARE_ITEM_IN_CHAT.getDefaultKey().getCode() && Screen.hasShiftDown()) {
-                ClientShareDispatcher.onKeyPress(screen);
-                return EventResult.interruptDefault();
-            }
-            return EventResult.pass();
-        });
+    // Initiates resource sharing
+    ClientScreenInputEvent.KEY_PRESSED_PRE.register((client, screen, keyCode, scanCode, modifiers) -> {
+      if (client.player == null) return EventResult.pass(); // do not dispatch when not in the world
+      if (keyCode == SHARE_ITEM_IN_CHAT.getDefaultKey().getCode() && Screen.hasShiftDown()) {
+        ClientShareDispatcher.onKeyPress(screen);
+        return EventResult.interruptDefault();
+      }
+      return EventResult.pass();
+    });
 
-        AdapterRegistrationEvent.EVENT.register(AdapterRegistry::register);
+    ClientPlayerEvent.CLIENT_PLAYER_JOIN.register(player -> {
+      ConfigManager.loadClient();
+    });
 
-        // Configs are loaded twice (on game startup and upon world join)
-        // to prevent client from using share keybind before joining the world and crashing itself
-        ClientLifecycleEvent.CLIENT_STARTED.register(instance -> {
-            ConfigManager.loadClient();
-        });
 
-        ClientPlayerEvent.CLIENT_PLAYER_JOIN.register(player -> {
-            ConfigManager.loadClient();
-        });
+    // When config updates
+    ClientConfigSyncEvent.EVENT.register(config -> {
+      // update cooldown on client
+      ClientShareDispatcher.COOLDOWN_MANAGER.setCooldown(config.chatSharingCooldown);
 
-        ClientConfigSyncEvent.EVENT.register(config -> {
+      // update exclusion rules
+      ClientHandlerCache.clearConfigRules();
 
-            // update cooldown on client
-            ClientShareDispatcher.COOLDOWN_MANAGER.setCooldown(config.chatSharingCooldown);
+      // blacklist
+      for (String className : config.blacklistedClassesWithInheritors) {
+        ClientHandlerCache.blacklistWithInheritors(className);
+      }
+      for (String className : config.blacklistedClassesExact) {
+        ClientHandlerCache.blacklistExact(className);
+      }
 
-            ClientHandlerCache.clearConfigBlacklistedClasses();
-            for (String className : config.blacklistedClassesWithInheritors) {
-                ClientHandlerCache.blacklistWithInheritors(className);
-            }
-            for (String className : config.blacklistedClassesExact) {
-                ClientHandlerCache.blacklistExact(className);
-            }
-            ClientHandlerCache.prewarmCache();
+      // whitelist
+      for (String className : config.whitelistedClassesWithInheritors) {
+        ClientHandlerCache.whitelistInherit(className);
+      }
+      for (String className : config.whitelistedClassesExact) {
+        ClientHandlerCache.whitelistExact(className);
+      }
 
-        });
+      ClientHandlerCache.prewarmCache();
 
-    }
+    });
+
+  }
 }
