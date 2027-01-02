@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.0.0-rc.2]
+
+### Changes
+- Improved JEI handling
+- Simplified networking
+- Removed GUI-related chat commands
+- Fewer non-API calls to other mods
+- Refactoring and changes to the mod's API
+
 ## [2.0.0-rc.1]
 
 ### Changes

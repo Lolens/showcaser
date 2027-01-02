@@ -21,20 +21,20 @@
 package io.github.lolens.showcaser.handler.conditional.fabric;
 
 import dev.emi.emi.api.EmiApi;
+import dev.emi.emi.api.recipe.EmiRecipe;
 import dev.emi.emi.api.stack.*;
 import dev.emi.emi.api.stack.serializer.EmiIngredientSerializer;
 import dev.emi.emi.screen.RecipeScreen;
 import io.github.lolens.showcaser.api.ShowcaserAPI;
 import io.github.lolens.showcaser.api.handler.CreateContextResult;
 import io.github.lolens.showcaser.api.message.MessageVerification;
-import io.github.lolens.showcaser.api.resource.impl.ShareableFluidStack;
-import io.github.lolens.showcaser.api.resource.impl.ShareableItemStack;
 import io.github.lolens.showcaser.api.resource.ShareableResource;
+import io.github.lolens.showcaser.api.sharecontext.ShareContext;
 import io.github.lolens.showcaser.client.adapter.impl.fabric.EmiAdapter;
+import io.github.lolens.showcaser.client.render.ActionClickEvent;
 import io.github.lolens.showcaser.command.ServerCommands;
 import io.github.lolens.showcaser.network.Networking;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.ClickEvent;
 import net.minecraft.text.MutableText;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
@@ -47,10 +47,6 @@ public class EmiHandlerImpl {
 
 
   public static void register() {
-
-    ServerCommands.Conditional.EMI.register();
-    Networking.Conditional.EMI.register();
-
     ShowcaserAPI.createShareHandlerBuilder(ID)
         .client(client -> client
             .createContext((screen, contextConsumer) -> {
@@ -100,22 +96,8 @@ public class EmiHandlerImpl {
             .display((player, context) -> {
               ShareableResource resource = ShowcaserAPI.getAdapterRegistry().adapt(context);
 
-              String clickEventString;
-
-              if (context.hasIdentifier()) {
-                clickEventString = String.format("/showcaser emi open recipe %s", context.getIdentifier());
-              } else {
-                if (resource instanceof ShareableItemStack itemStack) {
-                  clickEventString = String.format("/showcaser emi open item %s", itemStack.getRegistryId());
-                } else if (resource instanceof ShareableFluidStack fluidStack) {
-                  clickEventString = String.format("/showcaser emi open fluid %s", fluidStack.getRegistryId());
-                } else {
-                  return;
-                }
-              }
-
               MutableText text = ShowcaserAPI.createChatMessageBuilder(player, resource, MessageVerification.NONE)
-                  .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, clickEventString))
+                  .withClickEvent(new ActionClickEvent(() -> onClick(context)))
                   .withFormatting(Formatting.UNDERLINE)
                   .showAmount(false)
                   .withTranslationKey("showcaser.chat.share_message.recipe")
@@ -126,6 +108,16 @@ public class EmiHandlerImpl {
             .adapter(EmiAdapter.INSTANCE)
         )
         .register();
+  }
+
+  private static void onClick(ShareContext context) {
+    if (context.hasIdentifier() && context.getIdentifier() != null) {
+      EmiRecipe recipe = EmiApi.getRecipeManager().getRecipe(context.getIdentifier());
+      if (recipe != null) EmiApi.displayRecipe(recipe);
+      return;
+    }
+    EmiIngredient ingredient = EmiIngredientSerializer.getDeserialized(context.getJsonElement());
+    EmiApi.displayRecipes(ingredient);
   }
 
 }

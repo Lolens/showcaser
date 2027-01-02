@@ -25,12 +25,9 @@ import io.github.lolens.showcaser.api.handler.CreateContextResult;
 import io.github.lolens.showcaser.api.message.MessageVerification;
 import io.github.lolens.showcaser.api.resource.impl.ShareableItemStack;
 import io.github.lolens.showcaser.api.sharecontext.ShareContext;
-import io.github.lolens.showcaser.forge.command.ForgeServerCommands;
-import io.github.lolens.showcaser.forge.network.ForgeNetworking;
-import io.github.lolens.showcaser.forge.network.message.s2c.conditional.patchouli.PatchouliOpenScreenMessage;
+import io.github.lolens.showcaser.client.render.ActionClickEvent;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.item.ItemStack;
-import net.minecraft.text.ClickEvent;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
@@ -43,23 +40,18 @@ import vazkii.patchouli.common.book.Book;
 import vazkii.patchouli.common.book.BookRegistry;
 
 import static io.github.lolens.showcaser.Showcaser.MOD_ID;
-import static io.github.lolens.showcaser.forge.network.message.s2c.conditional.patchouli.PatchouliOpenScreenMessage.TargetType.BOOK;
-import static io.github.lolens.showcaser.forge.network.message.s2c.conditional.patchouli.PatchouliOpenScreenMessage.TargetType.ENTRY;
 
 public class PatchouliHandlerImpl {
   private static final Identifier ID = Identifier.of(MOD_ID, "patchouli");
 
-
   public static void register() {
-    ForgeServerCommands.Conditional.Patchouli.register();
-    ForgeNetworking.Conditional.Patchouli.register();
-
     ShowcaserAPI.createShareHandlerBuilder(ID)
         .client(client -> client
             .forScreen(GuiBook.class)
             .createContext((screen, contextConsumer) -> {
               // works only for book's main page and entries
-              if (!(screen instanceof GuiBookEntry || screen instanceof GuiBookLanding)) return CreateContextResult.STOP;
+              if (!(screen instanceof GuiBookEntry || screen instanceof GuiBookLanding))
+                return CreateContextResult.STOP;
 
               Identifier book = screen.book.id;
               Identifier entry = screen instanceof GuiBookEntry ent ? ent.getEntry().getId() : null;
@@ -77,30 +69,28 @@ public class PatchouliHandlerImpl {
               Identifier bookId = context.getIdentifier("book");
               Identifier entryId = context.hasIdentifier("entry") ? context.getIdentifier("entry") : null;
               int page = context.getInt("page");
-
-              PatchouliOpenScreenMessage.TargetType type = entryId != null ? ENTRY : BOOK;
+              boolean isEntry = entryId != null;
 
               ItemStack bookStack = PatchouliAPI.get().getBookStack(bookId);
 
-              String clickEventString = type == ENTRY ?
-                  String.format("/showcaser patchouli open %s %s %s", bookId, entryId, page) :
-                  String.format("/showcaser patchouli open %s", bookId);
-
               Book book = BookRegistry.INSTANCE.books.get(bookId);
-
-              Text displayName = type == ENTRY ? book.getContents().entries.get(entryId).getName() : bookStack.getName();
+              Text displayName = isEntry ? book.getContents().entries.get(entryId).getName() : bookStack.getName();
 
               MutableText text = ShowcaserAPI.createChatMessageBuilder(player, new ShareableItemStack(bookStack), MessageVerification.NONE)
                   .withForcedDisplayName(displayName)
-                  .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, clickEventString))
+                  .withClickEvent(new ActionClickEvent(() -> onClick(bookId, entryId, page)))
                   .withFormatting(Formatting.UNDERLINE)
-                  .withTranslationKey("showcaser.chat.share_message.patchouli_book" + (type == ENTRY ? "_entry" : ""))
+                  .withTranslationKey("showcaser.chat.share_message.patchouli_book" + (isEntry ? "_entry" : ""))
                   .build();
 
               MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(text);
             })
         )
         .register();
+  }
+
+  private static void onClick(Identifier bookId, Identifier entryId, int page) {
+    PatchouliAPI.get().openBookEntry(bookId, entryId, page);
   }
 
 }

@@ -39,6 +39,7 @@ import java.util.Optional;
 public class EmiAdapter implements ShareContextAdapter {
 
   public static final EmiAdapter INSTANCE = new EmiAdapter();
+
   @SuppressWarnings("UnstableApiUsage")
   @Override
   public @NotNull Optional<ShareableResource> adapt(@NotNull ShareContext context) {

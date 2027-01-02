@@ -20,7 +20,6 @@
 
 package io.github.lolens.showcaser.util;
 
-import io.github.lolens.showcaser.exception.ServerShareProcessingException;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.screen.ScreenHandler;
 
@@ -37,9 +36,5 @@ public final class HandlerUtils {
     return (handler.slots.size() > index && index >= 0);
   }
 
-  public static void throwIfNotValidSlotIndex(int index, ScreenHandler handler) {
-    if (isValidSlotIndex(index, handler))
-      throw new ServerShareProcessingException(ServerShareProcessingException.SLOT_NOT_VALID);
-  }
 
 }

@@ -53,7 +53,6 @@ public class Ae2HandlerImpl {
   private static final Identifier ID = Identifier.of(MOD_ID, "ae2");
 
   public static void register() {
-
     if (Platform.getEnvironment() == Env.CLIENT) {
       ShowcaserAPI.getExclusionRegistry().blacklistWithInheritors(UpgradeableScreen.class);
     }
@@ -101,7 +100,7 @@ public class Ae2HandlerImpl {
           );
 
           NbtCompound keyCompound = key.toTagGeneric();
-          ShareContext out =  ShowcaserAPI.getContextFactory().create(ID)
+          ShareContext out = ShowcaserAPI.getContextFactory().create(ID)
               .with("key", keyCompound)
               .withAmount(amount); // amount in droplets on fabric. Gets converted at display
           return ProcessResult.success(out);
@@ -118,9 +117,7 @@ public class Ae2HandlerImpl {
             })
             .adapter(Ae2Adapter.INSTANCE)
         )
-
         .register();
-
   }
 
 }

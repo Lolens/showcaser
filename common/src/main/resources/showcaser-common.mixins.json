@@ -12,6 +12,7 @@
     "HandledScreenMixin",
     "ItemRendererMixin",
     "ItemStackMixin",
+    "ScreenMixin",
     "SpriteIdentifierMixin",
     "TextRendererDrawerMixin"
   ],

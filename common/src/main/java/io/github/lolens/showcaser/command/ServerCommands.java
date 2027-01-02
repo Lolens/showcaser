@@ -23,6 +23,7 @@ package io.github.lolens.showcaser.command;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import dev.architectury.event.events.client.ClientCommandRegistrationEvent;
 import dev.architectury.event.events.common.CommandRegistrationEvent;
 import io.github.lolens.showcaser.config.ConfigManager;
 import io.github.lolens.showcaser.network.message.s2c.conditional.emi.EmiOpenScreenMessage;
@@ -45,6 +46,7 @@ public class ServerCommands {
   static Predicate<ServerCommandSource> spOrOP = source -> source.hasPermissionLevel(2) || source.getServer().isSingleplayer();
 
   public static void register() {
+    ClientCommandRegistrationEvent.EVENT.register((dispatcher, context) -> {});
 
     CommandRegistrationEvent.EVENT.register((dispatcher, registry, selection) -> {
       dispatcher.register(
@@ -173,6 +175,7 @@ public class ServerCommands {
       } // end register REI
 
       private static int executeOpenNbt(CommandContext<ServerCommandSource> context) throws CommandSyntaxException {
+
         ServerPlayerEntity player = context.getSource().getPlayer();
         if (player == null) return 1;
         NbtCompound entryStack = NbtCompoundArgumentType.getNbtCompound(context, "nbt");

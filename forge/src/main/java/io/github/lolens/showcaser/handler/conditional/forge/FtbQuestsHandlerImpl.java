@@ -24,15 +24,16 @@ import dev.ftb.mods.ftblibrary.ui.ScreenWrapper;
 import dev.ftb.mods.ftbquests.client.ClientQuestFile;
 import dev.ftb.mods.ftbquests.client.gui.quests.QuestScreen;
 import dev.ftb.mods.ftbquests.quest.Quest;
+import dev.ftb.mods.ftbquests.quest.TeamData;
 import io.github.lolens.showcaser.api.ShowcaserAPI;
 import io.github.lolens.showcaser.api.handler.CreateContextResult;
 import io.github.lolens.showcaser.api.resource.impl.EmptyResource;
 import io.github.lolens.showcaser.api.message.MessageVerification;
-import io.github.lolens.showcaser.forge.command.ForgeServerCommands;
-import io.github.lolens.showcaser.forge.network.ForgeNetworking;
+import io.github.lolens.showcaser.client.render.ActionClickEvent;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.ClickEvent;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.text.MutableText;
+import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 
@@ -42,9 +43,6 @@ public class FtbQuestsHandlerImpl {
   private static final Identifier ID = Identifier.of(MOD_ID, "ftbquests");
 
   public static void register() {
-    ForgeServerCommands.Conditional.FTBQuests.register();
-    ForgeNetworking.Conditional.FTBQuests.register();
-
     ShowcaserAPI.createShareHandlerBuilder(ID)
         .client(client -> client
             .forScreen(ScreenWrapper.class) // workaround to handle ftblib screens
@@ -53,7 +51,6 @@ public class FtbQuestsHandlerImpl {
 
                 // true if quest book is opened and no quest selected
                 if (questScreen.getViewedQuest() == null) return CreateContextResult.STOP;
-
                 long questId = questScreen.getViewedQuest().getId();
 
                 contextConsumer.accept(
@@ -69,14 +66,11 @@ public class FtbQuestsHandlerImpl {
             .display((player, context) -> {
               long questId = context.getLong("questId");
               Quest quest = ClientQuestFile.INSTANCE.getQuest(questId);
-              if (quest == null) return;
-
-              String clickEventString = String.format("/showcaser ftbquests open %s", questId);
 
               MutableText text = ShowcaserAPI.createChatMessageBuilder(player, new EmptyResource(), MessageVerification.NONE)
                   .withWidth(0)
                   .withForcedDisplayName(quest.getTitle())
-                  .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, clickEventString))
+                  .withClickEvent(new ActionClickEvent(() -> onClick(quest)))
                   .withFormatting(Formatting.UNDERLINE)
                   .withTranslationKey("showcaser.chat.share_message.quest")
                   .build();
@@ -86,5 +80,17 @@ public class FtbQuestsHandlerImpl {
         )
         .register();
   }
+
+  private static void onClick(Quest quest) {
+    if (!quest.isVisible(ClientQuestFile.INSTANCE.selfTeamData)) {
+      MinecraftClient.getInstance().player.sendMessage(
+          Text.translatable("showcaser.chat.share_message.quest.not_visible").formatted(Formatting.RED),
+          true
+      );
+      return;
+    }
+    ClientQuestFile.openGui(quest, true);
+  }
+
 
 }

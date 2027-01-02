@@ -27,7 +27,6 @@ import io.github.lolens.showcaser.api.handler.ProcessResult;
 import io.github.lolens.showcaser.api.message.MessageVerification;
 import io.github.lolens.showcaser.api.resource.ShareableResource;
 import io.github.lolens.showcaser.api.sharecontext.ShareContext;
-import io.github.lolens.showcaser.exception.ServerShareProcessingException;
 import io.github.lolens.showcaser.mixin.HandledScreenMixin;
 import io.github.lolens.showcaser.util.HandlerUtils;
 import net.minecraft.client.MinecraftClient;

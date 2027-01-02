@@ -20,6 +20,7 @@
 
 package io.github.lolens.showcaser.handler.conditional.forge;
 
+import io.github.lolens.showcaser.Showcaser;
 import io.github.lolens.showcaser.api.ShowcaserAPI;
 import io.github.lolens.showcaser.api.handler.CreateContextResult;
 import io.github.lolens.showcaser.api.message.MessageVerification;
@@ -27,49 +28,52 @@ import io.github.lolens.showcaser.api.resource.impl.ShareableFluidStack;
 import io.github.lolens.showcaser.api.resource.impl.ShareableItemStack;
 import io.github.lolens.showcaser.api.resource.ShareableResource;
 import io.github.lolens.showcaser.client.adapter.impl.forge.JeiAdapter;
-import io.github.lolens.showcaser.forge.command.ForgeServerCommands;
-import io.github.lolens.showcaser.forge.network.ForgeNetworking;
+import io.github.lolens.showcaser.client.render.ActionClickEvent;
+import mezz.jei.api.IModPlugin;
+import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.forge.ForgeTypes;
+import mezz.jei.api.recipe.IFocus;
+import mezz.jei.api.recipe.IFocusFactory;
+import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.runtime.IJeiRuntime;
 import mezz.jei.api.runtime.IRecipesGui;
 import mezz.jei.common.Internal;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.fluid.Fluid;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.text.ClickEvent;
+import net.minecraft.registry.Registries;
 import net.minecraft.text.MutableText;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import net.minecraftforge.fluids.FluidStack;
 
+import java.util.Optional;
+
 import static io.github.lolens.showcaser.Showcaser.MOD_ID;
 
-public class JeiHandlerImpl {
+@JeiPlugin
+public class JeiHandlerImpl implements IModPlugin {
 
+  public static IJeiRuntime runtime;
   private static final Identifier ID = Identifier.of(MOD_ID, "jei");
 
   public static void register() {
-    ForgeServerCommands.Conditional.JEI.register();
-    ForgeNetworking.Conditional.JEI.register();
-
     ShowcaserAPI.createShareHandlerBuilder(ID)
         .client(client -> client
             .createContext((screen, contextConsumer) -> {
-              // remapping goes wrong while compiling against api from
-              // suggested repo so curse.maven is used and project is compiled
-              // using full JEI mod and Internal.getJeiRuntime is probably stable enough
-              IJeiRuntime runtime = Internal.getJeiRuntime(); // throws IllegalState if null
 
-              IRecipesGui recipesGui = runtime.getRecipesGui();
+              Optional<ItemStack> stackOptional =
+                  Optional.ofNullable(runtime.getBookmarkOverlay().getIngredientUnderMouse(VanillaTypes.ITEM_STACK)).or(
+                      () -> Optional.ofNullable(runtime.getIngredientListOverlay().getIngredientUnderMouse(VanillaTypes.ITEM_STACK)).or(
+                          () -> runtime.getRecipesGui().getIngredientUnderMouse(VanillaTypes.ITEM_STACK)
+                      ));
 
-              // try to get item stack from overlay and then from the recipe gui if it is null
-              ItemStack stack = runtime.getIngredientListOverlay().getIngredientUnderMouse(VanillaTypes.ITEM_STACK);
-              if (stack == null) stack = recipesGui.getIngredientUnderMouse(VanillaTypes.ITEM_STACK).orElse(null);
-
-              if (stack != null) {
+              if (stackOptional.isPresent()) {
                 NbtCompound entryNbt = new NbtCompound();
-                stack.writeNbt(entryNbt);
+                stackOptional.get().writeNbt(entryNbt);
                 contextConsumer.accept(
                     ShowcaserAPI.getContextFactory().create(ID)
                         .with("entry", entryNbt)
@@ -78,12 +82,14 @@ public class JeiHandlerImpl {
                 return CreateContextResult.SUCCESS;
               }
 
-              FluidStack fluidIngredient = runtime.getIngredientListOverlay().getIngredientUnderMouse(ForgeTypes.FLUID_STACK);
-              if (fluidIngredient == null)
-                fluidIngredient = recipesGui.getIngredientUnderMouse(ForgeTypes.FLUID_STACK).orElse(null);
+              Optional<FluidStack> fluidOptional =
+                  Optional.ofNullable(runtime.getBookmarkOverlay().getIngredientUnderMouse(ForgeTypes.FLUID_STACK)).or(
+                      () -> Optional.ofNullable(runtime.getIngredientListOverlay().getIngredientUnderMouse(ForgeTypes.FLUID_STACK)).or(
+                          () -> runtime.getRecipesGui().getIngredientUnderMouse(ForgeTypes.FLUID_STACK)
+                      ));
 
-              if (fluidIngredient != null) {
-                FluidStack fluidStack = new FluidStack(fluidIngredient.getFluid(), 1000);
+              if (fluidOptional.isPresent()) {
+                FluidStack fluidStack = new FluidStack(fluidOptional.get().getFluid(), 1000);
                 NbtCompound entryNbt = new NbtCompound();
                 fluidStack.writeToNBT(entryNbt);
                 contextConsumer.accept(
@@ -98,17 +104,8 @@ public class JeiHandlerImpl {
             .display((player, context) -> {
               ShareableResource resource = ShowcaserAPI.getAdapterRegistry().adapt(context);
 
-              String clickEventString;
-              if (resource instanceof ShareableItemStack stack) {
-                clickEventString = String.format("/showcaser jei open item %s", stack.getRegistryId());
-              } else if (resource instanceof ShareableFluidStack stack) {
-                clickEventString = String.format("/showcaser jei open fluid %s", stack.getRegistryId());
-              } else {
-                return;
-              }
-
               MutableText text = ShowcaserAPI.createChatMessageBuilder(player, resource, MessageVerification.NONE)
-                  .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, clickEventString))
+                  .withClickEvent(new ActionClickEvent(() -> onClick(resource)))
                   .withFormatting(Formatting.UNDERLINE)
                   .showAmount(false)
                   .withTranslationKey("showcaser.chat.share_message.recipe")
@@ -121,4 +118,42 @@ public class JeiHandlerImpl {
         .register();
   }
 
+  private static void onClick(ShareableResource resource) {
+    if (runtime == null) {
+      Showcaser.LOGGER.error("JEI runtime is unavailable to run onClick()");
+      return;
+    }
+    IRecipesGui recipesGui = runtime.getRecipesGui();
+    IFocusFactory focusFactory = runtime.getJeiHelpers().getFocusFactory();
+
+    if (resource instanceof ShareableFluidStack fluidStack) {
+      Fluid fluid = Registries.FLUID.get(fluidStack.getRegistryId());
+      IFocus<FluidStack> focus = focusFactory.createFocus(
+          RecipeIngredientRole.OUTPUT,
+          ForgeTypes.FLUID_STACK,
+          new FluidStack(fluid, 1000)
+      );
+      recipesGui.show(focus);
+    }
+
+    if (resource instanceof ShareableItemStack itemStack) {
+      Item item = Registries.ITEM.get(itemStack.getRegistryId());
+      IFocus<ItemStack> focus = focusFactory.createFocus(
+          RecipeIngredientRole.OUTPUT,
+          VanillaTypes.ITEM_STACK,
+          item.getDefaultStack()
+      );
+      recipesGui.show(focus);
+    }
+  }
+
+  @Override
+  public Identifier getPluginUid() {
+    return ID;
+  }
+
+  @Override
+  public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
+    runtime = jeiRuntime;
+  }
 }

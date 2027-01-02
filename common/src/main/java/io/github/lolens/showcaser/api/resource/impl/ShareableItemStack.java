@@ -53,7 +53,7 @@ public class ShareableItemStack implements ShareableResource {
   }
 
   @Override
-  public Object get() {
+  public ItemStack get() {
     return itemStack;
   }
 

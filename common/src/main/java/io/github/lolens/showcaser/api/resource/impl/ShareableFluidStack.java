@@ -45,11 +45,7 @@ public class ShareableFluidStack implements ShareableResource {
   }
 
   @Override
-  public Object get() {
-    return fluidStack;
-  }
-
-  public FluidStack getFluidStack() {
+  public FluidStack get() {
     return fluidStack;
   }
 
