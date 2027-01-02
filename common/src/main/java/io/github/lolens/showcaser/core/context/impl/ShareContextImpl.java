@@ -18,7 +18,7 @@
  * along Showcaser.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package io.github.lolens.showcaser.core;
+package io.github.lolens.showcaser.core.context.impl;
 
 import com.google.gson.JsonElement;
 import com.mojang.serialization.JsonOps;
@@ -29,7 +29,6 @@ import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.util.Identifier;
-import org.jetbrains.annotations.NotNull;
 
 public class ShareContextImpl implements ShareContext {
 

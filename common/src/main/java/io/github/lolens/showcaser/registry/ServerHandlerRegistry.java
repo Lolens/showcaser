@@ -21,7 +21,6 @@
 package io.github.lolens.showcaser.registry;
 
 import io.github.lolens.showcaser.Showcaser;
-import io.github.lolens.showcaser.core.handler.HandlerRegistrar;
 import io.github.lolens.showcaser.core.handler.ServerShareHandler;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.util.Identifier;

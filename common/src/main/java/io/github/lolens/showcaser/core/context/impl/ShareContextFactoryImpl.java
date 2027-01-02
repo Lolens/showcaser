@@ -18,11 +18,10 @@
  * along Showcaser.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package io.github.lolens.showcaser.core.impl;
+package io.github.lolens.showcaser.core.context.impl;
 
 import io.github.lolens.showcaser.api.sharecontext.ShareContext;
 import io.github.lolens.showcaser.api.sharecontext.ShareContextFactory;
-import io.github.lolens.showcaser.core.ShareContextImpl;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.util.Identifier;
 

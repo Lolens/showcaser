@@ -21,7 +21,7 @@
 package io.github.lolens.showcaser.handler.conditional.forge;
 
 import io.github.lolens.showcaser.api.ShowcaserAPI;
-import io.github.lolens.showcaser.api.handler.HandlerResult;
+import io.github.lolens.showcaser.api.handler.CreateContextResult;
 import io.github.lolens.showcaser.api.message.MessageVerification;
 import io.github.lolens.showcaser.api.resource.impl.ShareableFluidStack;
 import io.github.lolens.showcaser.api.resource.impl.ShareableItemStack;
@@ -44,7 +44,6 @@ import net.minecraft.util.Identifier;
 import net.minecraftforge.fluids.FluidStack;
 
 import static io.github.lolens.showcaser.Showcaser.MOD_ID;
-import static io.github.lolens.showcaser.api.ShowcaserAPI.*;
 
 public class JeiHandlerImpl {
 
@@ -55,68 +54,70 @@ public class JeiHandlerImpl {
     ForgeNetworking.Conditional.JEI.register();
 
     ShowcaserAPI.createShareHandlerBuilder(ID)
-        .createContext(() -> (screen, contextConsumer) -> {
-          // remapping goes wrong while compiling against api from
-          // suggested repo so curse.maven is used and project is compiled
-          // using full JEI mod and Internal.getJeiRuntime is probably stable enough
-          IJeiRuntime runtime = Internal.getJeiRuntime(); // throws IllegalState if null
+        .client(client -> client
+            .createContext((screen, contextConsumer) -> {
+              // remapping goes wrong while compiling against api from
+              // suggested repo so curse.maven is used and project is compiled
+              // using full JEI mod and Internal.getJeiRuntime is probably stable enough
+              IJeiRuntime runtime = Internal.getJeiRuntime(); // throws IllegalState if null
 
-          IRecipesGui recipesGui = runtime.getRecipesGui();
+              IRecipesGui recipesGui = runtime.getRecipesGui();
 
-          // try to get item stack from overlay and then from the recipe gui if it is null
-          ItemStack stack = runtime.getIngredientListOverlay().getIngredientUnderMouse(VanillaTypes.ITEM_STACK);
-          if (stack == null) stack = recipesGui.getIngredientUnderMouse(VanillaTypes.ITEM_STACK).orElse(null);
+              // try to get item stack from overlay and then from the recipe gui if it is null
+              ItemStack stack = runtime.getIngredientListOverlay().getIngredientUnderMouse(VanillaTypes.ITEM_STACK);
+              if (stack == null) stack = recipesGui.getIngredientUnderMouse(VanillaTypes.ITEM_STACK).orElse(null);
 
-          if (stack != null) {
-            NbtCompound entryNbt = new NbtCompound();
-            stack.writeNbt(entryNbt);
-            contextConsumer.accept(
-                getContextFactory().create(ID)
-                    .with("entry", entryNbt)
-                    .with("type", "minecraft:item")
-            );
-            return HandlerResult.SUCCESS;
-          }
+              if (stack != null) {
+                NbtCompound entryNbt = new NbtCompound();
+                stack.writeNbt(entryNbt);
+                contextConsumer.accept(
+                    ShowcaserAPI.getContextFactory().create(ID)
+                        .with("entry", entryNbt)
+                        .with("type", "minecraft:item")
+                );
+                return CreateContextResult.SUCCESS;
+              }
 
-          FluidStack fluidIngredient = runtime.getIngredientListOverlay().getIngredientUnderMouse(ForgeTypes.FLUID_STACK);
-          if (fluidIngredient == null)
-            fluidIngredient = recipesGui.getIngredientUnderMouse(ForgeTypes.FLUID_STACK).orElse(null);
+              FluidStack fluidIngredient = runtime.getIngredientListOverlay().getIngredientUnderMouse(ForgeTypes.FLUID_STACK);
+              if (fluidIngredient == null)
+                fluidIngredient = recipesGui.getIngredientUnderMouse(ForgeTypes.FLUID_STACK).orElse(null);
 
-          if (fluidIngredient != null) {
-            FluidStack fluidStack = new FluidStack(fluidIngredient.getFluid(), 1000);
-            NbtCompound entryNbt = new NbtCompound();
-            fluidStack.writeToNBT(entryNbt);
-            contextConsumer.accept(
-                getContextFactory().create(ID)
-                    .with("entry", entryNbt)
-                    .with("type", "minecraft:fluid")
-            );
-            return HandlerResult.SUCCESS;
-          }
-          return HandlerResult.PASS;
-        })
-        .display((player, context) -> {
-          ShareableResource resource = ShowcaserAPI.getAdapterRegistry().adapt(context);
+              if (fluidIngredient != null) {
+                FluidStack fluidStack = new FluidStack(fluidIngredient.getFluid(), 1000);
+                NbtCompound entryNbt = new NbtCompound();
+                fluidStack.writeToNBT(entryNbt);
+                contextConsumer.accept(
+                    ShowcaserAPI.getContextFactory().create(ID)
+                        .with("entry", entryNbt)
+                        .with("type", "minecraft:fluid")
+                );
+                return CreateContextResult.SUCCESS;
+              }
+              return CreateContextResult.PASS;
+            })
+            .display((player, context) -> {
+              ShareableResource resource = ShowcaserAPI.getAdapterRegistry().adapt(context);
 
-          String clickEventString;
-          if (resource instanceof ShareableItemStack stack) {
-            clickEventString = String.format("/showcaser jei open item %s", stack.getRegistryId());
-          } else if (resource instanceof ShareableFluidStack stack) {
-            clickEventString = String.format("/showcaser jei open fluid %s", stack.getRegistryId());
-          } else {
-            return;
-          }
+              String clickEventString;
+              if (resource instanceof ShareableItemStack stack) {
+                clickEventString = String.format("/showcaser jei open item %s", stack.getRegistryId());
+              } else if (resource instanceof ShareableFluidStack stack) {
+                clickEventString = String.format("/showcaser jei open fluid %s", stack.getRegistryId());
+              } else {
+                return;
+              }
 
-          MutableText text = ShowcaserAPI.createChatMessageBuilder(player, resource, MessageVerification.NONE)
-              .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, clickEventString))
-              .withFormatting(Formatting.UNDERLINE)
-              .showAmount(false)
-              .withTranslationKey("showcaser.chat.share_message.recipe")
-              .build();
+              MutableText text = ShowcaserAPI.createChatMessageBuilder(player, resource, MessageVerification.NONE)
+                  .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, clickEventString))
+                  .withFormatting(Formatting.UNDERLINE)
+                  .showAmount(false)
+                  .withTranslationKey("showcaser.chat.share_message.recipe")
+                  .build();
 
-          MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(text);
-        })
-        .adapter(JeiAdapter.INSTANCE)
+              MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(text);
+            })
+            .adapter(JeiAdapter.INSTANCE)
+        )
         .register();
   }
 

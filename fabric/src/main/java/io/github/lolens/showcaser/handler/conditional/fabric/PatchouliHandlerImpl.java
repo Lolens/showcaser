@@ -21,7 +21,7 @@
 package io.github.lolens.showcaser.handler.conditional.fabric;
 
 import io.github.lolens.showcaser.api.ShowcaserAPI;
-import io.github.lolens.showcaser.api.handler.HandlerResult;
+import io.github.lolens.showcaser.api.handler.CreateContextResult;
 import io.github.lolens.showcaser.api.message.MessageVerification;
 import io.github.lolens.showcaser.api.resource.impl.ShareableItemStack;
 import io.github.lolens.showcaser.api.sharecontext.ShareContext;
@@ -43,7 +43,6 @@ import vazkii.patchouli.common.book.Book;
 import vazkii.patchouli.common.book.BookRegistry;
 
 import static io.github.lolens.showcaser.Showcaser.MOD_ID;
-import static io.github.lolens.showcaser.api.ShowcaserAPI.*;
 import static io.github.lolens.showcaser.fabric.network.message.s2c.conditional.patchouli.PatchouliOpenScreenMessage.TargetType.BOOK;
 import static io.github.lolens.showcaser.fabric.network.message.s2c.conditional.patchouli.PatchouliOpenScreenMessage.TargetType.ENTRY;
 
@@ -55,49 +54,51 @@ public class PatchouliHandlerImpl {
     FabricNetworking.Conditional.Patchouli.register();
 
     ShowcaserAPI.createShareHandlerBuilder(ID)
-        .forScreen(() -> GuiBook.class)
-        .createContext(() -> (screen, contextConsumer) -> {
-          // works only for book's main page and entries
-          if (!(screen instanceof GuiBookEntry || screen instanceof GuiBookLanding)) return HandlerResult.STOP;
+        .client(client -> client
+            .forScreen(GuiBook.class)
+            .createContext((screen, contextConsumer) -> {
+              // works only for book's main page and entries
+              if (!(screen instanceof GuiBookEntry || screen instanceof GuiBookLanding)) return CreateContextResult.STOP;
 
-          Identifier book = screen.book.id;
-          Identifier entry = screen instanceof GuiBookEntry ent ? ent.getEntry().getId() : null;
-          int page = screen.getSpread();
+              Identifier book = screen.book.id;
+              Identifier entry = screen instanceof GuiBookEntry ent ? ent.getEntry().getId() : null;
+              int page = screen.getSpread();
 
-          ShareContext context = getContextFactory().create(ID)
-              .withIdentifier("book", book)
-              .with("page", page);
-          if (entry != null) context.withIdentifier("entry", entry);
+              ShareContext context = ShowcaserAPI.getContextFactory().create(ID)
+                  .withIdentifier("book", book)
+                  .with("page", page);
+              if (entry != null) context.withIdentifier("entry", entry);
 
-          contextConsumer.accept(context);
-          return HandlerResult.SUCCESS;
-        })
-        .display((player, context) -> {
-          Identifier bookId = context.getIdentifier("book");
-          Identifier entryId = context.hasIdentifier("entry") ? context.getIdentifier("entry") : null;
-          int page = context.getInt("page");
+              contextConsumer.accept(context);
+              return CreateContextResult.SUCCESS;
+            })
+            .display((player, context) -> {
+              Identifier bookId = context.getIdentifier("book");
+              Identifier entryId = context.hasIdentifier("entry") ? context.getIdentifier("entry") : null;
+              int page = context.getInt("page");
 
-          PatchouliOpenScreenMessage.TargetType type = entryId != null ? ENTRY : BOOK;
+              PatchouliOpenScreenMessage.TargetType type = entryId != null ? ENTRY : BOOK;
 
-          ItemStack bookStack = PatchouliAPI.get().getBookStack(bookId);
+              ItemStack bookStack = PatchouliAPI.get().getBookStack(bookId);
 
-          String clickEventString = type == ENTRY ?
-              String.format("/showcaser patchouli open %s %s %s", bookId, entryId, page) :
-              String.format("/showcaser patchouli open %s", bookId);
+              String clickEventString = type == ENTRY ?
+                  String.format("/showcaser patchouli open %s %s %s", bookId, entryId, page) :
+                  String.format("/showcaser patchouli open %s", bookId);
 
-          Book book = BookRegistry.INSTANCE.books.get(bookId);
+              Book book = BookRegistry.INSTANCE.books.get(bookId);
 
-          Text displayName = type == ENTRY ? book.getContents().entries.get(entryId).getName() : bookStack.getName();
+              Text displayName = type == ENTRY ? book.getContents().entries.get(entryId).getName() : bookStack.getName();
 
-          MutableText text = ShowcaserAPI.createChatMessageBuilder(player, new ShareableItemStack(bookStack), MessageVerification.NONE)
-              .withForcedDisplayName(displayName)
-              .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, clickEventString))
-              .withFormatting(Formatting.UNDERLINE)
-              .withTranslationKey("showcaser.chat.share_message.patchouli_book" + (type == ENTRY ? "_entry" : ""))
-              .build();
+              MutableText text = ShowcaserAPI.createChatMessageBuilder(player, new ShareableItemStack(bookStack), MessageVerification.NONE)
+                  .withForcedDisplayName(displayName)
+                  .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, clickEventString))
+                  .withFormatting(Formatting.UNDERLINE)
+                  .withTranslationKey("showcaser.chat.share_message.patchouli_book" + (type == ENTRY ? "_entry" : ""))
+                  .build();
 
-          MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(text);
-        })
+              MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(text);
+            })
+        )
         .register();
   }
 

@@ -33,7 +33,8 @@ import appeng.menu.slot.PatternTermSlot;
 import dev.architectury.platform.Platform;
 import dev.architectury.utils.Env;
 import io.github.lolens.showcaser.api.ShowcaserAPI;
-import io.github.lolens.showcaser.api.handler.HandlerResult;
+import io.github.lolens.showcaser.api.handler.CreateContextResult;
+import io.github.lolens.showcaser.api.handler.ProcessResult;
 import io.github.lolens.showcaser.api.message.MessageVerification;
 import io.github.lolens.showcaser.api.resource.ShareableResource;
 import io.github.lolens.showcaser.api.sharecontext.ShareContext;
@@ -46,7 +47,6 @@ import net.minecraft.text.MutableText;
 import net.minecraft.util.Identifier;
 
 import static io.github.lolens.showcaser.Showcaser.MOD_ID;
-import static io.github.lolens.showcaser.api.ShowcaserAPI.*;
 import static io.github.lolens.showcaser.util.HandlerUtils.getHandler;
 
 @SuppressWarnings("rawtypes")
@@ -59,31 +59,33 @@ public class Ae2HandlerImpl {
       ShowcaserAPI.getExclusionRegistry().blacklistWithInheritors(UpgradeableScreen.class);
     }
 
-    createShareHandlerBuilder(ID)
-        .forScreen(() -> MEStorageScreen.class)
-        .createContext(() -> (screen, contextConsumer) -> {
-          Slot slot = screen.getSlotUnderMouse();
+    ShowcaserAPI.createShareHandlerBuilder(ID)
+        .client(client -> client
+            .forScreen(MEStorageScreen.class)
+            .createContext((screen, contextConsumer) -> {
+              Slot slot = screen.getSlotUnderMouse();
 
-          // prevent fallback handler handling for slots that can be filled with ghost items
-          if (slot instanceof FakeSlot || slot instanceof PatternTermSlot) return HandlerResult.STOP;
+              // prevent fallback handler handling for slots that can be filled with ghost items
+              if (slot instanceof FakeSlot || slot instanceof PatternTermSlot) return CreateContextResult.STOP;
 
-          if (slot instanceof RepoSlot repoSlot && repoSlot.hasStack()) {
+              if (slot instanceof RepoSlot repoSlot && repoSlot.hasStack()) {
 
-            GridInventoryEntry entry = repoSlot.getEntry();
+                GridInventoryEntry entry = repoSlot.getEntry();
 
-            // for cases when "something" is 0 and displayed for crafting availability reason
-            if (entry.getStoredAmount() == 0) return HandlerResult.STOP;
+                // for cases when "something" is 0 and displayed for crafting availability reason
+                if (entry.getStoredAmount() == 0) return CreateContextResult.STOP;
 
-            ShareContext context = getContextFactory().create(
-                ID,
-                screen.getScreenHandler().syncId
-            ).with("serial", entry.getSerial());
+                ShareContext context = ShowcaserAPI.getContextFactory().create(
+                    ID,
+                    screen.getScreenHandler().syncId
+                ).with("serial", entry.getSerial());
 
-            contextConsumer.accept(context);
-            return HandlerResult.SUCCESS;
-          }
-          return HandlerResult.PASS;
-        })
+                contextConsumer.accept(context);
+                return CreateContextResult.SUCCESS;
+              }
+              return CreateContextResult.PASS;
+            })
+        )
         .forHandler(AEBaseMenu.class)
         .process((aeBaseMenu, player, context) -> {
           MEStorageMenu menu = (MEStorageMenu) getHandler(player);
@@ -100,21 +102,23 @@ public class Ae2HandlerImpl {
           );
 
           NbtCompound keyCompound = key.toTagGeneric();
-          return getContextFactory().create(ID)
+          ShareContext out = ShowcaserAPI.getContextFactory().create(ID)
               .with("key", keyCompound)
               .withAmount(amount); // amount in droplets on fabric. Gets converted at display
+          return ProcessResult.success(out);
         })
+        .client(client -> client
+            .display((player, context) -> {
+              ShareableResource resource = ShowcaserAPI.getAdapterRegistry().adapt(context);
 
-        .display((player, context) -> {
-          ShareableResource resource = getAdapterRegistry().adapt(context);
+              MutableText text = ShowcaserAPI.createChatMessageBuilder(player, resource, MessageVerification.VERIFIED)
+                  .showAmount(true)
+                  .build();
 
-          MutableText text = createChatMessageBuilder(player, resource, MessageVerification.VERIFIED)
-              .showAmount(true)
-              .build();
-
-          MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(text);
-        })
-        .adapter(Ae2Adapter.INSTANCE)
+              MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(text);
+            })
+            .adapter(Ae2Adapter.INSTANCE)
+        )
         .register();
 
   }

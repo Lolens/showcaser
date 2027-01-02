@@ -21,7 +21,7 @@
 package io.github.lolens.showcaser.core.handler;
 
 import io.github.lolens.showcaser.api.ShowcaserAPI;
-import io.github.lolens.showcaser.api.handler.HandlerResult;
+import io.github.lolens.showcaser.api.handler.CreateContextResult;
 import io.github.lolens.showcaser.api.sharecontext.ShareContext;
 import io.github.lolens.showcaser.client.ClientHandlerCache;
 import net.minecraft.client.gui.screen.Screen;
@@ -55,7 +55,7 @@ public interface ClientShareHandler<T extends Screen> {
    * @return the result of handler execution
    */
   @NotNull
-  HandlerResult createContext(@NotNull Screen screen, @NotNull Consumer<ShareContext> contextConsumer);
+  CreateContextResult createContext(@NotNull Screen screen, @NotNull Consumer<ShareContext> contextConsumer);
 
   /**
    * Returns screen class that this handler is supposed to work on.

@@ -22,7 +22,7 @@ package io.github.lolens.showcaser.client;
 
 import io.github.lolens.showcaser.Showcaser;
 import io.github.lolens.showcaser.core.handler.ClientShareHandler;
-import io.github.lolens.showcaser.api.handler.HandlerResult;
+import io.github.lolens.showcaser.api.handler.CreateContextResult;
 import io.github.lolens.showcaser.config.ConfigManager;
 import io.github.lolens.showcaser.network.message.c2s.ShareMessage;
 import net.minecraft.client.gui.screen.Screen;
@@ -45,7 +45,7 @@ public class ClientShareDispatcher {
     var handlers = ClientHandlerCache.getClientHandlersFor(screen);
 
     for (ClientShareHandler<? extends Screen> handler : handlers) {
-      HandlerResult result = handler.createContext(screen, context -> {
+      CreateContextResult result = handler.createContext(screen, context -> {
 
         Showcaser.LOGGER.debug("Handler with target {} created context for {}",
             handler.getTargetClass(), context.getId());
@@ -54,7 +54,7 @@ public class ClientShareDispatcher {
         COOLDOWN_MANAGER.updateNow();
       });
 
-      if (result != HandlerResult.PASS) return; // proceed only if passes
+      if (result != CreateContextResult.PASS) return; // proceed only if passes
     }
 
     Showcaser.LOGGER.debug("No valid handler found for screen: {}", screen.getClass());

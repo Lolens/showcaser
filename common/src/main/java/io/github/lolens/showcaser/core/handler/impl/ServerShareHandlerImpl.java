@@ -1,6 +1,7 @@
-package io.github.lolens.showcaser.core.impl.builder.impl;
+package io.github.lolens.showcaser.core.handler.impl;
 
 import io.github.lolens.showcaser.Showcaser;
+import io.github.lolens.showcaser.api.handler.ProcessResult;
 import io.github.lolens.showcaser.api.sharecontext.ShareContext;
 import io.github.lolens.showcaser.core.handler.ServerShareHandler;
 import net.minecraft.entity.player.PlayerEntity;
@@ -10,10 +11,10 @@ import org.apache.commons.lang3.function.TriFunction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-record ServerShareHandlerImpl<T extends ScreenHandler>(
+public record ServerShareHandlerImpl<T extends ScreenHandler>(
     Identifier id,
     @Nullable Class<T> handlerClass,
-    TriFunction<T, PlayerEntity, ShareContext, ShareContext> processor
+    TriFunction<T, PlayerEntity, ShareContext, ProcessResult> processor
 ) implements ServerShareHandler<T> {
 
   @Override
@@ -28,7 +29,7 @@ record ServerShareHandlerImpl<T extends ScreenHandler>(
 
   @Override
   @SuppressWarnings("unchecked")
-  public @Nullable ShareContext handle(PlayerEntity player, ShareContext context) {
+  public @NotNull ProcessResult handle(PlayerEntity player, ShareContext context) {
     try {
       T handler = handlerClass == null ? null : (T) player.currentScreenHandler;
       return processor.apply(handler, player, context);

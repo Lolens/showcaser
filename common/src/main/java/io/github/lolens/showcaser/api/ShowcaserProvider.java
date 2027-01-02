@@ -25,6 +25,6 @@ public interface ShowcaserProvider {
       MessageVerification verified
   );
 
-  ShareHandlerBuilder<Screen, ScreenHandler> shareHandler(Identifier id);
+  ShareHandlerBuilder<ScreenHandler> shareHandler(Identifier id);
 
 }

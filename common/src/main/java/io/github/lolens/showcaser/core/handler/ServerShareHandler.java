@@ -20,6 +20,7 @@
 
 package io.github.lolens.showcaser.core.handler;
 
+import io.github.lolens.showcaser.api.handler.ProcessResult;
 import io.github.lolens.showcaser.api.sharecontext.ShareContext;
 import io.github.lolens.showcaser.network.message.c2s.ShareMessage;
 import net.minecraft.client.gui.screen.Screen;
@@ -38,7 +39,7 @@ import org.jetbrains.annotations.Nullable;
  * Server gets the {@link ShareContext} that client has passed to it using {@link ClientShareHandler}
  * and transforms/validates it using {@link ServerShareHandler}, and then passes it back to clients to display using {@link ClientDisplayHandler}
  *
- * @param <T> any screen
+ * @param <T> the screen handler class
  */
 @ApiStatus.Internal
 public interface ServerShareHandler<T extends ScreenHandler> {
@@ -58,10 +59,10 @@ public interface ServerShareHandler<T extends ScreenHandler> {
    * <p>
    *
    * @param player  that server has received {@link ShareContext} from.
-   * @param context that server has received {@link ShareMessage} from.
-   * @return {@link ShareContext} after being handled.
+   * @param context received from the client.
+   * @return {@link ProcessResult} the result of handling.
    */
-  ShareContext handle(PlayerEntity player, ShareContext context);
+  @NotNull ProcessResult handle(PlayerEntity player, ShareContext context);
 
   /**
    * Returns screen class that this handler should operate on.
@@ -71,9 +72,10 @@ public interface ServerShareHandler<T extends ScreenHandler> {
    * from any {@link HandledScreen}.
    * <p>
    * Target class must be {@code null} in case when {@link Screen} opened by a player isn't backed up by a {@link ScreenHandler}.
+   * Also, it may be null in case you want to skip additional server-side checks. See {@link io.github.lolens.showcaser.handler.ServerShareDispatcher}
    * <p>
    *
-   * @return {@link ScreenHandler} class that this handler should operate on or {@code null} if .
+   * @return {@link ScreenHandler} class that this handler should operate on or {@code null}
    */
   @Nullable
   Class<T> getTargetClass();

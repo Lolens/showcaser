@@ -42,9 +42,6 @@ public final class Showcaser {
   public static final String MOD_ID = "showcaser";
 
   public static void init() {
-    if (Platform.isDevelopmentEnvironment()) {
-      Configurator.setLevel(MOD_ID, Level.DEBUG);
-    }
 
     CommonEvents.register();
 

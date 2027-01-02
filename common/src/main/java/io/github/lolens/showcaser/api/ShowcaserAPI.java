@@ -112,7 +112,7 @@ public class ShowcaserAPI {
    * @param id unique identifier of the handler, for example {@code Identifier.of(YOUR_MOD_ID, "name")}
    * @return a new handler builder
    */
-  public static ShareHandlerBuilder<Screen, ScreenHandler> createShareHandlerBuilder(Identifier id) {
+  public static ShareHandlerBuilder<ScreenHandler> createShareHandlerBuilder(Identifier id) {
     return provider().shareHandler(id);
   }
 

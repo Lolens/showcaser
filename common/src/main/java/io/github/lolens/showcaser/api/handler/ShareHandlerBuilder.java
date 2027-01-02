@@ -20,181 +20,96 @@
 
 package io.github.lolens.showcaser.api.handler;
 
-import io.github.lolens.showcaser.api.ShowcaserAPI;
 import io.github.lolens.showcaser.api.adapter.ShareContextAdapter;
-import io.github.lolens.showcaser.api.message.MessageVerification;
-import io.github.lolens.showcaser.api.resource.ShareableResource;
 import io.github.lolens.showcaser.api.sharecontext.ShareContext;
-import io.github.lolens.showcaser.api.sharecontext.ShareContextFactory;
-import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.screen.ScreenHandler;
 import org.apache.commons.lang3.function.TriFunction;
 
 import java.util.function.BiConsumer;
-import java.util.function.BiFunction;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 /**
- * Describes one share handler: both its client and its server side.
+ * Builds one share handler out of its client and server parts. A share goes through three steps:
+ * <ol>
+ * <li>client: {@code createContext} builds a {@link ShareContext} and sends it to the server</li>
+ * <li>server: {@code process} validates it and returns the context to broadcast</li>
+ * <li>every client: {@code display} shows the received context</li>
+ * </ol>
+ * Steps 1 and 3 are set in {@link #client(Consumer)} and are required. Step 2 is optional.
  * <p>
- * The kind of the handler is defined by the calls made:
+ * Handlers are looked up by {@link ShareContext#getId()} on both sides, so the context returned by
+ * {@code process} must keep the identifier of this handler. Clients receive only that context:
+ * any data not copied into it is lost.
+ * <p>
+ * The kind of the handler depends on {@code forScreen} and {@link #forHandler(Class)}:
  * <ul>
- * <li>neither {@code forScreen} nor {@code forHandler}: an overlay, not bound to a particular screen</li>
- * <li>{@code forScreen} only: a screen without a {@link ScreenHandler}</li>
- * <li>{@code forScreen} and {@code forHandler}: a screen backed by a {@link ScreenHandler}</li>
+ * <li><b>Handled screen</b> (both set): the server verifies the opened screen handler and passes it
+ * to {@code process}. The context should carry the screen handler's {@code syncId}.</li>
+ * <li><b>Unhandled screen</b> ({@code forScreen} only): the screen has no server-side
+ * {@link ScreenHandler}, so there is no screen to verify.</li>
+ * <li><b>Overlay</b> (neither set): the client part works on any screen, including blacklisted ones.</li>
  * </ul>
- * Call {@code forScreen} before {@code createContext}, and {@code forHandler} before {@code process},
- * because they define the types of the arguments.
  * <p>
- * {@code process} runs on the logical server, {@code createContext} and {@code display} on the logical client.
- * <p>
- * Client classes do not exist on a dedicated server. Therefore the screen class and the context creator
- * are passed as suppliers, which are only called on the client. Do not refer to client classes
- * outside of them.
- * <p>
- * A simplified player inventory handler:
- * <pre>{@code
- * private static final Identifier ID = Identifier.of(YOUR_MOD_ID, "my_inventory");
- *
- * public static void register() {
- *   ShowcaserAPI.createShareHandlerBuilder(ID)
- *       .forScreen(() -> InventoryScreen.class)
- *       .createContext(() -> (screen, contextConsumer) -> {
- *         // the focused slot is protected, so a mixin accessor is needed
- *         Slot slot = ((HandledScreenMixin) screen).showcaser$getFocusedSlot();
- *
- *         // a crafting result is not owned by the player: share nothing
- *         if (slot instanceof CraftingResultSlot) return HandlerResult.STOP;
- *
- *         // nothing hovered: let other handlers try
- *         if (slot == null || !slot.hasStack()) return HandlerResult.PASS;
- *
- *         contextConsumer.accept(ShowcaserAPI.getContextFactory()
- *             .create(ID, screen.getScreenHandler().syncId)
- *             .withSlotIndex(slot.id));
- *         return HandlerResult.SUCCESS;
- *       })
- *       .forHandler(PlayerScreenHandler.class)
- *       .process((handler, player, context) -> {
- *         // the index comes from the client, so check it
- *         int index = context.getSlotIndex();
- *         if (index < 0 || index >= handler.slots.size()) return null;
- *
- *         ItemStack stack = handler.getSlot(index).getStack();
- *         if (stack.isEmpty()) return null;
- *
- *         return ShowcaserAPI.getContextFactory().create(ID).withItemStack(stack);
- *       })
- *       .display((sender, context) -> {
- *         ShareableResource resource = ShowcaserAPI.getAdapterRegistry().adapt(context);
- *
- *         MutableText text = ShowcaserAPI
- *             .createChatMessageBuilder(sender, resource, MessageVerification.VERIFIED)
- *             .build();
- *
- *         MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(text);
- *       })
- *       .adapter(ShareContextAdapters.itemStack(ID))
- *       .register();
- * }
- * }</pre>
+ * {@code process} runs on the logical server, everything inside {@code client(...)} on the logical client.
+ * Client classes are absent on a dedicated server: do not refer to them outside of {@code client(...)}.
  * <p>
  * To react to clicks on a message, register a server command that sends a packet to the client,
  * and run it with a click event. {@code EmiHandlerImpl} is an example.
  *
- * @param <S> the screen class type
  * @param <H> the screen handler class type
  */
-public interface ShareHandlerBuilder<S extends Screen, H extends ScreenHandler> {
+public interface ShareHandlerBuilder<H extends ScreenHandler> {
 
   /**
-   * Binds the handler to a screen class. Without this call the handler is an overlay.
+   * Sets the screen handler the player must have open.
+   * The server will check that player actually has the screen opened.
+   * Also {@link #process(TriFunction)} will have the appropriate screen type.
    *
-   * @param screenClass supplies the screen class; called on the client only, must not return {@code null}
-   * @param <NS>        the screen class type
-   * @return this builder
-   */
-  <NS extends Screen> ShareHandlerBuilder<NS, H> forScreen(Supplier<Class<NS>> screenClass);
-
-  /**
-   * Sets the screen handler the player must have open. Showcaser checks it on the server
-   * for contexts that carry a sync id.
-   *
-   * @param handlerClass screen handler class
+   * @param handlerClass screen handler class (must be a common class)
    * @param <NH>         the screen handler class type
    * @return this builder
    */
-  <NH extends ScreenHandler> ShareHandlerBuilder<S, NH> forHandler(Class<NH> handlerClass);
+  <NH extends ScreenHandler> ShareHandlerBuilder<NH> forHandler(Class<NH> handlerClass);
 
   /**
-   * (1/3) Sets how a {@link ShareContext} is made from the opened screen. Required on the client.
+   * (2/3) Client -> <strong><u>Server</u></strong> -> Clients
    * <p>
-   * The creator receives the screen and a consumer. Put the data needed by the server into a context
-   * created with {@link ShareContextFactory}, pass it to the consumer and return
-   * {@link HandlerResult#SUCCESS}. A context that is not passed to the consumer is not sent.
+   * Sets what the server does with a received context. Optional: by default the context is
+   * passed to the players unchanged, so whatever a client sends is broadcast as is.
    * <p>
-   * Several handlers may be tried for one screen, so the creator may not be called at all
-   * if another handler stops the chain. See {@link HandlerResult}.
+   * The context comes from a client and must not be trusted. Prefer reading the shared data
+   * from the server state (e.g. by a slot index) over taking it from the context.
+   * <p>
+   * The processor receives the player's screen handler ({@code null} if {@code forHandler} was
+   * not called), the player and the received context. It must not return {@code null}:
+   * use {@link ProcessResult} to broadcast, share nothing or reject.
+   * <p>
+   * Next is {@link ClientShareHandlerBuilder#display(BiConsumer)}
    *
-   * @param contextCreator supplies the creator; called on the client only
+   * @param processor turns the received context into a result
    * @return this builder
    */
-  ShareHandlerBuilder<S, H> createContext(
-      Supplier<BiFunction<S, Consumer<ShareContext>, HandlerResult>> contextCreator);
+  ShareHandlerBuilder<H> process(TriFunction<H, PlayerEntity, ShareContext, ProcessResult> processor);
 
   /**
-   * (2/3) Sets what the server does with a received context. Optional: by default the context
-   * is passed to the players unchanged.
+   * Configures the client side of the handler. The configurer is executed only on the client,
+   * during {@link #register()}. All client-only references (screen classes, display actions,
+   * adapters) must live inside it.
    * <p>
-   * The data comes from a client and must not be trusted. If the resource is available on the server,
-   * read it there and build a new context containing only what is needed for display.
-   * <p>
-   * The first argument is the player's screen handler, or {@code null} if {@code forHandler}
-   * was not called. Return {@code null} to share nothing.
+   * May be called multiple times: all configurers are applied to the same builder in call order.
+   * For every setting the last call wins, except
+   * {@link ClientShareHandlerBuilder#adapter(ShareContextAdapter)}, which accumulates.
    *
-   * @param processor turns the received context into the one sent to players
+   * @param configurer configures a client builder
    * @return this builder
    */
-  ShareHandlerBuilder<S, H> process(TriFunction<H, PlayerEntity, ShareContext, ShareContext> processor);
-
-  /**
-   * (3/3) Sets how a shared resource is shown. It runs on every receiving client. Required on the client.
-   * <p>
-   * The arguments are the sender's name and the context returned by the server. Usually the context
-   * is turned into a {@link ShareableResource} with {@link ShowcaserAPI#getAdapterRegistry()}
-   * and shown in chat with
-   * {@link ShowcaserAPI#createChatMessageBuilder(String, ShareableResource, MessageVerification)}.
-   *
-   * @param display shows the shared resource
-   * @return this builder
-   */
-  ShareHandlerBuilder<S, H> display(BiConsumer<String, ShareContext> display);
-
-  /**
-   * Adds an adapter to the adapter registry on {@link #register()}, on the client only.
-   * May be called several times.
-   *
-   * @param adapter adapter to register
-   * @return this builder
-   */
-  ShareHandlerBuilder<S, H> adapter(ShareContextAdapter adapter);
-
-  /**
-   * Sets the order among handlers that target the same screen. Lower values run first.
-   * The default is {@code 100}.
-   *
-   * @param priority priority of the client handler
-   * @return this builder
-   */
-  ShareHandlerBuilder<S, H> priority(int priority);
+  ShareHandlerBuilder<H> client(Consumer<ClientShareHandlerBuilder<?>> configurer);
 
   /**
    * Registers the handler: the server part on both sides, the client part on the client only.
    *
-   * @throws NullPointerException on the client, if {@code createContext} or {@code display} was not set
+   * @throws IllegalStateException on the client, if {@code createContext} or {@code display} is not set
    */
   void register();
-
 }

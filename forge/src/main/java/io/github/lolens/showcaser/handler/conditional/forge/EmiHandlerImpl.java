@@ -25,7 +25,7 @@ import dev.emi.emi.api.stack.*;
 import dev.emi.emi.api.stack.serializer.EmiIngredientSerializer;
 import dev.emi.emi.screen.RecipeScreen;
 import io.github.lolens.showcaser.api.ShowcaserAPI;
-import io.github.lolens.showcaser.api.handler.HandlerResult;
+import io.github.lolens.showcaser.api.handler.CreateContextResult;
 import io.github.lolens.showcaser.api.message.MessageVerification;
 import io.github.lolens.showcaser.api.resource.impl.ShareableFluidStack;
 import io.github.lolens.showcaser.api.resource.impl.ShareableItemStack;
@@ -40,7 +40,6 @@ import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 
 import static io.github.lolens.showcaser.Showcaser.MOD_ID;
-import static io.github.lolens.showcaser.api.ShowcaserAPI.*;
 
 @SuppressWarnings("UnstableApiUsage")
 public class EmiHandlerImpl {
@@ -51,76 +50,80 @@ public class EmiHandlerImpl {
     ServerCommands.Conditional.EMI.register();
     Networking.Conditional.EMI.register();
 
-    createShareHandlerBuilder(ID)
-        .createContext(() -> (screen, contextConsumer) -> {
-          EmiStackInteraction interaction = EmiApi.getHoveredStack(false);
-          EmiIngredient ingredient = EmiStack.EMPTY;
-          Identifier recipeId = null;
+    ShowcaserAPI.createShareHandlerBuilder(ID)
+        .client(client -> client
+            .createContext((screen, contextConsumer) -> {
+              EmiStackInteraction interaction = EmiApi.getHoveredStack(false);
+              EmiIngredient ingredient = EmiStack.EMPTY;
+              Identifier recipeId = null;
 
-          if (!interaction.isEmpty()) {
-            // ID may be null if used on items like cable anchors from ae2.
-            // In these and other cases send resource to find all recipes for it
-            if (interaction.getRecipeContext() != null && interaction.getRecipeContext().getId() != null) {
-              // handle favorite recipes and recipe outputs in RecipeScreen
-              recipeId = interaction.getRecipeContext().getId();
-            }
-            ingredient = interaction.getStack();
-          }
+              if (!interaction.isEmpty()) {
+                // ID may be null if used on items like cable anchors from ae2.
+                // In these and other cases send resource to find all recipes for it
+                if (interaction.getRecipeContext() != null && interaction.getRecipeContext().getId() != null) {
+                  // handle favorite recipes and recipe outputs in RecipeScreen
+                  recipeId = interaction.getRecipeContext().getId();
+                }
+                ingredient = interaction.getStack();
+              }
 
-          if (screen instanceof RecipeScreen recipeScreen) {
-            EmiIngredient screenIngredient = recipeScreen.getHoveredStack();
-            if (!screenIngredient.isEmpty() && ingredient.isEmpty()) {
-              ingredient = screenIngredient;
-            }
-          }
+              if (screen instanceof RecipeScreen recipeScreen) {
+                EmiIngredient screenIngredient = recipeScreen.getHoveredStack();
+                if (!screenIngredient.isEmpty() && ingredient.isEmpty()) {
+                  ingredient = screenIngredient;
+                }
+              }
 
-          ingredient = ingredient.getEmiStacks().get(0);
+              ingredient = ingredient.getEmiStacks().get(0);
 
-          if (ingredient instanceof FluidEmiStack ||
-              ingredient instanceof ItemEmiStack
-          ) {
-            if (recipeId == null) {
-              contextConsumer.accept(getContextFactory().create(ID)
-                  .withJsonElement(EmiIngredientSerializer.getSerialized(ingredient))
-              );
-              return HandlerResult.SUCCESS;
-            }
-            contextConsumer.accept(getContextFactory().create(ID)
-                .withJsonElement(EmiIngredientSerializer.getSerialized(ingredient))
-                .withIdentifier(recipeId)
-            );
-            return HandlerResult.SUCCESS;
-          }
+              if (ingredient instanceof FluidEmiStack ||
+                  ingredient instanceof ItemEmiStack
+              ) {
+                if (recipeId == null) {
+                  contextConsumer.accept(
+                      ShowcaserAPI.getContextFactory().create(ID)
+                      .withJsonElement(EmiIngredientSerializer.getSerialized(ingredient))
+                  );
+                  return CreateContextResult.SUCCESS;
+                }
+                contextConsumer.accept(
+                    ShowcaserAPI.getContextFactory().create(ID)
+                    .withJsonElement(EmiIngredientSerializer.getSerialized(ingredient))
+                    .withIdentifier(recipeId)
+                );
+                return CreateContextResult.SUCCESS;
+              }
 
-          return HandlerResult.PASS;
-        })
-        .display((player, context) -> {
-          ShareableResource resource = getAdapterRegistry().adapt(context);
+              return CreateContextResult.PASS;
+            })
+            .display((player, context) -> {
+              ShareableResource resource = ShowcaserAPI.getAdapterRegistry().adapt(context);
 
-          String clickEventString;
+              String clickEventString;
 
-          if (context.hasIdentifier()) {
-            clickEventString = String.format("/showcaser emi open recipe %s", context.getIdentifier());
-          } else {
-            if (resource instanceof ShareableItemStack itemStack) {
-              clickEventString = String.format("/showcaser emi open item %s", itemStack.getRegistryId());
-            } else if (resource instanceof ShareableFluidStack fluidStack) {
-              clickEventString = String.format("/showcaser emi open fluid %s", fluidStack.getRegistryId());
-            } else {
-              return;
-            }
-          }
+              if (context.hasIdentifier()) {
+                clickEventString = String.format("/showcaser emi open recipe %s", context.getIdentifier());
+              } else {
+                if (resource instanceof ShareableItemStack itemStack) {
+                  clickEventString = String.format("/showcaser emi open item %s", itemStack.getRegistryId());
+                } else if (resource instanceof ShareableFluidStack fluidStack) {
+                  clickEventString = String.format("/showcaser emi open fluid %s", fluidStack.getRegistryId());
+                } else {
+                  return;
+                }
+              }
 
-          MutableText text = createChatMessageBuilder(player, resource, MessageVerification.NONE)
-              .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, clickEventString))
-              .withFormatting(Formatting.UNDERLINE)
-              .showAmount(false)
-              .withTranslationKey("showcaser.chat.share_message.recipe")
-              .build();
+              MutableText text = ShowcaserAPI.createChatMessageBuilder(player, resource, MessageVerification.NONE)
+                  .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, clickEventString))
+                  .withFormatting(Formatting.UNDERLINE)
+                  .showAmount(false)
+                  .withTranslationKey("showcaser.chat.share_message.recipe")
+                  .build();
 
-          MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(text);
-        })
-        .adapter(EmiAdapter.INSTANCE)
+              MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(text);
+            })
+            .adapter(EmiAdapter.INSTANCE)
+        )
         .register();
 
   }

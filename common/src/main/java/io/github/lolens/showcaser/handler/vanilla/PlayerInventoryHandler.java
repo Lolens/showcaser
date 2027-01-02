@@ -22,7 +22,8 @@ package io.github.lolens.showcaser.handler.vanilla;
 
 import io.github.lolens.showcaser.api.ShowcaserAPI;
 import io.github.lolens.showcaser.api.adapter.ItemStackAdapter;
-import io.github.lolens.showcaser.api.handler.HandlerResult;
+import io.github.lolens.showcaser.api.handler.CreateContextResult;
+import io.github.lolens.showcaser.api.handler.ProcessResult;
 import io.github.lolens.showcaser.api.message.MessageVerification;
 import io.github.lolens.showcaser.api.resource.ShareableResource;
 import io.github.lolens.showcaser.api.sharecontext.ShareContext;
@@ -46,47 +47,52 @@ public class PlayerInventoryHandler {
   public static void register() {
 
     ShowcaserAPI.createShareHandlerBuilder(ID)
-        .forScreen(() -> InventoryScreen.class)
-        .createContext(() -> (screen, contextConsumer) -> {
-          Slot slot = ((HandledScreenMixin) screen).showcaser$getFocusedSlot();
+        .client(client -> client
+                .forScreen(InventoryScreen.class)
+                .createContext((screen, contextConsumer) -> {
+                  Slot slot = ((HandledScreenMixin) screen).showcaser$getFocusedSlot();
 
-          if (slot instanceof CraftingResultSlot) return HandlerResult.STOP;
+                  if (slot instanceof CraftingResultSlot) return CreateContextResult.STOP;
 
-          if (slot == null || !slot.hasStack()) return HandlerResult.PASS;
+                  if (slot == null || !slot.hasStack()) return CreateContextResult.PASS;
 
-          ShareContext shareContext = ShowcaserAPI.getContextFactory().create(
-                  ID,
-                  screen.getScreenHandler().syncId)
-              .withSlotIndex(slot.id);
+                  ShareContext shareContext = ShowcaserAPI.getContextFactory().create(
+                          ID,
+                          screen.getScreenHandler().syncId)
+                      .withSlotIndex(slot.id);
 
-          contextConsumer.accept(shareContext);
-          return HandlerResult.SUCCESS;
-        })
+                  contextConsumer.accept(shareContext);
+                  return CreateContextResult.SUCCESS;
+                })
+            )
         .forHandler(PlayerScreenHandler.class)
         .process((handler, player, context) -> {
           if (!context.hasSlotIndex()) {
-            throw new ServerShareProcessingException(context, player, ServerShareProcessingException.INVALID_DATA);
+            return ProcessResult.rejected("Invalid data. No slot index.");
           }
           int slotIndex = context.getSlotIndex();
           if (!HandlerUtils.isValidSlotIndex(slotIndex, handler)) {
-            throw new ServerShareProcessingException(context, player, ServerShareProcessingException.SLOT_NOT_VALID);
+            return ProcessResult.rejected("Slot index out of handler's bounds.");
           }
 
           ItemStack stack = handler.getSlot(slotIndex).getStack();
 
-          if (stack.isEmpty()) return null;
+          if (stack.isEmpty()) return ProcessResult.nothing();
 
-          return ShowcaserAPI.getContextFactory().create(ID).with("stack", stack);
+          ShareContext out = ShowcaserAPI.getContextFactory().create(ID).with("stack", stack);
+          return ProcessResult.success(out);
         })
-        .display((playerName, context) -> {
-          ShareableResource resource = ShowcaserAPI.getAdapterRegistry().adapt(context);
+        .client(client -> client
+            .display((playerName, context) -> {
+              ShareableResource resource = ShowcaserAPI.getAdapterRegistry().adapt(context);
 
-          MutableText text = ShowcaserAPI.createChatMessageBuilder(playerName, resource, MessageVerification.VERIFIED)
-              .build();
+              MutableText text = ShowcaserAPI.createChatMessageBuilder(playerName, resource, MessageVerification.VERIFIED)
+                  .build();
 
-          MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(text);
-        })
-        .adapter(ItemStackAdapter.INSTANCE)
+              MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(text);
+            })
+            .adapter(ItemStackAdapter.INSTANCE)
+        )
         .register();
   }
 

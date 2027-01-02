@@ -46,12 +46,10 @@ public interface ClientDisplayHandler {
   /**
    * Used to somehow meaningfully display anything that is getting shared via {@link ShareContext}.
    * <p>
-   * All native implementation append received message to the client chat, although it may contain any suitable logic.
+   * Generally, implementations append received message to the client chat, although it may contain any suitable logic.
    *
    * @param senderName the name of the player that has sent the context
    * @param context    dispatched {@link ShareContext} received from {@link ServerShareHandler}
    */
   void display(@NotNull String senderName, @NotNull ShareContext context);
-
-
 }

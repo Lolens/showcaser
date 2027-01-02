@@ -11,9 +11,8 @@ import io.github.lolens.showcaser.api.sharecontext.ShareContextFactory;
 import io.github.lolens.showcaser.client.impl.messagebuilder.ChatMessageBuilderImpl;
 import io.github.lolens.showcaser.client.registry.ExclusionRegistryImpl;
 import io.github.lolens.showcaser.client.registry.ShareContextAdapterRegistryImpl;
-import io.github.lolens.showcaser.core.impl.ShareContextFactoryImpl;
-import io.github.lolens.showcaser.core.impl.builder.impl.ShareHandlerBuilderImpl;
-import net.minecraft.client.gui.screen.Screen;
+import io.github.lolens.showcaser.core.context.impl.ShareContextFactoryImpl;
+import io.github.lolens.showcaser.core.builder.impl.ShareHandlerBuilderImpl;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.util.Identifier;
 
@@ -39,7 +38,7 @@ public class ShowcaserProviderImpl implements ShowcaserProvider {
   }
 
   @Override
-  public ShareHandlerBuilder<Screen, ScreenHandler> shareHandler(Identifier id) {
+  public ShareHandlerBuilder<ScreenHandler> shareHandler(Identifier id) {
     return ShareHandlerBuilderImpl.create(id);
   }
 }

@@ -25,7 +25,7 @@ import dev.architectury.networking.simple.BaseS2CMessage;
 import dev.architectury.networking.simple.MessageType;
 import io.github.lolens.showcaser.Showcaser;
 import io.github.lolens.showcaser.api.sharecontext.ShareContext;
-import io.github.lolens.showcaser.core.ShareContextImpl;
+import io.github.lolens.showcaser.core.context.impl.ShareContextImpl;
 import io.github.lolens.showcaser.network.Networking;
 import io.github.lolens.showcaser.client.registry.ClientHandlerRegistry;
 import net.minecraft.network.PacketByteBuf;

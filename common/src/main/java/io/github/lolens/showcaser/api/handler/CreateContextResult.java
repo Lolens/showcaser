@@ -32,7 +32,7 @@ package io.github.lolens.showcaser.api.handler;
  *
  * @implNote {@link #SUCCESS} and {@link #STOP} work the same internally. But help to semantically differ the code
  */
-public enum HandlerResult {
+public enum CreateContextResult {
   /**
    * Handler created context successfully. Stops further processing.
    */
